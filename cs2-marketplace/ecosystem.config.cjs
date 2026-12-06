@@ -2,8 +2,9 @@ module.exports = {
   apps: [
     {
       name: "skinapex",
-      script: "node_modules/.bin/next",
-      args: "start",
+      script: "node_modules/next/dist/bin/next",
+      args: "start -p 3000",
+      interpreter: "node",
       cwd: "./",
       env: {
         NODE_ENV: "production",
