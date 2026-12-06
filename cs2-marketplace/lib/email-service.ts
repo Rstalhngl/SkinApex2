@@ -32,7 +32,12 @@ export async function sendEmail(to: string, subject: string, text: string): Prom
           text,
         }),
       })
-      return res.ok
+      if (!res.ok) {
+        const errBody = await res.text().catch(() => "")
+        console.error("[email] Resend HTTP", res.status, errBody.slice(0, 500))
+        return false
+      }
+      return true
     } catch (err) {
       console.error("[email] Resend failed:", err)
       return false
@@ -73,4 +78,24 @@ export async function sendAdminEmail(subject: string, text: string): Promise<voi
   if (adminEmail) {
     await sendEmail(adminEmail, subject, text)
   }
+}
+
+/** Sent once when the user completes profile (name, email, ToS). */
+export async function sendWelcomeEmail(
+  to: string,
+  displayName?: string | null,
+): Promise<boolean> {
+  const name = displayName?.trim() || "Merhaba"
+  const subject = "SkinApex hesabınız hazır"
+  const text = [
+    `${name},`,
+    "",
+    "SkinApex profiliniz tamamlandı. Steam ile giriş yaptığınız hesap artık ilan verebilir, alışveriş yapabilir ve bildirimleri e-posta ile alabilirsiniz.",
+    "",
+    "Site: https://skinapex.net",
+    "",
+    "Bu mesajı siz talep etmediyseniz yok sayabilirsiniz.",
+    "— SkinApex",
+  ].join("\n")
+  return sendEmail(to, subject, text)
 }

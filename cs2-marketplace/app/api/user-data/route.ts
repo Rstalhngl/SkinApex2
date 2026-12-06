@@ -3,6 +3,7 @@ import { isSession, requireSession } from "@/lib/api-auth"
 import { CURRENT_TOS_VERSION } from "@/lib/app-config"
 import { normalizeIban } from "@/lib/iban"
 import { isProfileComplete, isValidEmail } from "@/lib/profile-gate"
+import { sendWelcomeEmail } from "@/lib/email-service"
 import { getUserData, updateUserData } from "@/lib/user-store"
 import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
 
@@ -44,6 +45,9 @@ export async function PATCH(req: Request) {
       savedIban?: string
     }
 
+    const before = await getUserData(session.steamId)
+    const wasProfileComplete = isProfileComplete(before)
+
     const patch: Parameters<typeof updateUserData>[1] = {}
 
     if (tradeUrl !== undefined) {
@@ -79,6 +83,9 @@ export async function PATCH(req: Request) {
     }
 
     const data = await updateUserData(session.steamId, patch)
+    if (!wasProfileComplete && isProfileComplete(data) && data.email) {
+      void sendWelcomeEmail(data.email, session.steamName)
+    }
     return NextResponse.json({
       data,
       profileComplete: isProfileComplete(data),
