@@ -262,7 +262,8 @@ const en: Dict = {
   "inventory.loading": "Loading inventory...",
   "inventory.empty": "No CS2 items found.",
   "inventory.private": "Inventory is Private",
-  "inventory.privateDesc": "Set your Steam inventory to public to view items here.",
+  "inventory.privateDesc":
+    "While logged into Steam you always see your own items. SkinApex loads inventory without login — set Profile and Inventory to Public (not Friends Only). Test in a private/incognito window on your Steam profile.",
   "inventory.makePublic": "Open Steam Privacy Settings",
   "inventory.error": "Could not load inventory. Try again.",
   "inventory.steamBusy": "Steam is busy (rate limit). Wait a minute and retry.",
@@ -725,6 +726,8 @@ const tr: Dict = {
   "inventory.privateDesc": "Burada itemlerinizi görmek için Steam envanterinizi herkese açık yapın.",
   "inventory.makePublic": "Steam Gizlilik Ayarlarını Aç",
   "inventory.error": "Envanter yüklenemedi. Tekrar deneyin.",
+  "inventory.steamBusy": "Steam yoğun (limit). 1 dakika bekleyip tekrar deneyin.",
+  "inventory.unauthorized": "Oturum süresi doldu. Çıkış yapıp Steam ile tekrar giriş yapın.",
   "inventory.timeout": "Steam yanıt vermedi. Tekrar deneyin.",
   "inventory.retry": "Tekrar Dene",
   "inventory.tradable": "Takas Edilebilir",
