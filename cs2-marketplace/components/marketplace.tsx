@@ -39,7 +39,7 @@ const DEFAULT_FILTERS: Filters = {
 }
 
 const PAGE_SIZE = 48
-const SUPPORT_EMAIL = "support@skinapex.net"
+const SUPPORT_EMAIL = "abcera@skinapex.net"
 
 function EmptyMarketplace({ onReset, hasFilters }: { onReset: () => void; hasFilters: boolean }) {
   const { t } = useI18n()
