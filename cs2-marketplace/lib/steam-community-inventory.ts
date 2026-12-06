@@ -1,9 +1,13 @@
+import { execFile } from "child_process"
+import { promisify } from "util"
 import { gunzipSync, inflateSync } from "zlib"
+
+const execFileAsync = promisify(execFile)
 
 const PAGE_SIZE = 2000
 const STEAM_FETCH_MS = 25_000
 const MIN_GAP_MS = 8_000
-const MAX_ATTEMPTS = 2
+const MAX_ATTEMPTS = 1
 
 let lastFetchAt = 0
 let fetchChain: Promise<void> = Promise.resolve()
@@ -46,6 +50,49 @@ export interface SteamInventoryPageRaw {
   last_assetid?: string
 }
 
+function parseInventoryJson(jsonStr: string): SteamInventoryPageRaw {
+  if (!jsonStr || jsonStr.trim() === "null") throw new Error("steam_unavailable")
+  let data: SteamInventoryPageRaw & { success?: boolean }
+  try {
+    data = JSON.parse(jsonStr) as SteamInventoryPageRaw & { success?: boolean }
+  } catch {
+    throw new Error("steam_unavailable")
+  }
+  if (!data || data.success === false) throw new Error("private")
+  return data
+}
+
+/** VPS: Node fetch often gets 429 while system curl succeeds — same URL as manual SSH test. */
+async function fetchInventoryJsonViaCurl(url: string, steamId: string): Promise<SteamInventoryPageRaw> {
+  const { stdout } = await execFileAsync(
+    "curl",
+    [
+      "-sS",
+      "--compressed",
+      "--max-time",
+      "25",
+      "-w",
+      "\n%{http_code}",
+      "-H",
+      "User-Agent: Valve/Steam HTTP Client 1.0",
+      "-H",
+      "Accept: application/json",
+      "-H",
+      `Referer: https://steamcommunity.com/profiles/${steamId}/inventory/`,
+      url,
+    ],
+    { maxBuffer: 32 * 1024 * 1024 },
+  )
+  const lines = stdout.trimEnd().split("\n")
+  const statusLine = lines.pop() ?? ""
+  const httpCode = Number.parseInt(statusLine, 10)
+  const body = lines.join("\n")
+  if (httpCode === 403 || httpCode === 401) throw new Error("private")
+  if (httpCode === 429) throw new Error("steam_429")
+  if (httpCode < 200 || httpCode >= 300) throw new Error(`steam_${httpCode}`)
+  return parseInventoryJson(body)
+}
+
 async function fetchInventoryJson(
   steamId: string,
   startAssetId?: string,
@@ -85,23 +132,20 @@ async function fetchInventoryJson(
     const encoding = res.headers.get("content-encoding") || ""
     const jsonStr = decodeBody(buffer, encoding)
 
-    if (!jsonStr || jsonStr.trim() === "null") {
+  if (!jsonStr || jsonStr.trim() === "null") {
       throw new Error(lastStatus === 429 ? "steam_429" : "steam_unavailable")
     }
 
-    let data: SteamInventoryPageRaw & { success?: boolean }
-    try {
-      data = JSON.parse(jsonStr) as SteamInventoryPageRaw & { success?: boolean }
-    } catch {
-      throw new Error("steam_unavailable")
-    }
-
-    if (!data || data.success === false) throw new Error("private")
-
-    return data
+    return parseInventoryJson(jsonStr)
   }
 
-  throw new Error(lastStatus === 429 ? "steam_429" : "steam_503")
+  try {
+    return await fetchInventoryJsonViaCurl(url, steamId)
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg === "private" || msg.startsWith("steam_")) throw e
+    throw new Error(lastStatus === 429 ? "steam_429" : "steam_503")
+  }
 }
 
 export async function fetchSteamInventoryPage<TAsset, TDesc>(
