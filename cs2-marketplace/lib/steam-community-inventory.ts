@@ -102,13 +102,28 @@ async function fetchInventoryJson(
   if (startAssetId) params.set("start_assetid", startAssetId)
 
   const url = `https://steamcommunity.com/inventory/${steamId}/730/2?${params}`
+
+  await throttleSteamCommunity()
+
+  // On VPS, Node fetch often gets steam_429 while /usr/bin/curl returns 200 (same as manual SSH test).
+  const useCurlFirst =
+    process.env.STEAM_INVENTORY_CURL !== "false" &&
+    (process.env.NODE_ENV === "production" || process.env.STEAM_INVENTORY_CURL === "true")
+
+  if (useCurlFirst) {
+    try {
+      return await fetchInventoryJsonViaCurl(url, steamId)
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (msg === "private" || (msg.startsWith("steam_") && msg !== "steam_unavailable")) throw e
+    }
+  }
+
   const headers = {
     "User-Agent": "Valve/Steam HTTP Client 1.0",
     Accept: "application/json, text/plain, */*",
     Referer: `https://steamcommunity.com/profiles/${steamId}/inventory/`,
   }
-
-  await throttleSteamCommunity()
 
   let lastStatus = 0
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -119,12 +134,7 @@ async function fetchInventoryJson(
     })
     lastStatus = res.status
 
-    if (res.status === 429 || res.status === 503) {
-      if (attempt < MAX_ATTEMPTS - 1) {
-        await new Promise((r) => setTimeout(r, 12_000 * (attempt + 1)))
-      }
-      continue
-    }
+    if (res.status === 429 || res.status === 503) continue
 
     if (res.status === 403 || res.status === 401) throw new Error("private")
     if (!res.ok) throw new Error(`steam_${res.status}`)
@@ -133,7 +143,7 @@ async function fetchInventoryJson(
     const encoding = res.headers.get("content-encoding") || ""
     const jsonStr = decodeBody(buffer, encoding)
 
-  if (!jsonStr || jsonStr.trim() === "null") {
+    if (!jsonStr || jsonStr.trim() === "null") {
       throw new Error(lastStatus === 429 ? "steam_429" : "steam_unavailable")
     }
 
