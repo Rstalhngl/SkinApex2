@@ -376,9 +376,10 @@ function InventoryTab({
     setError(null)
     try {
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 25_000)
+      const timer = setTimeout(() => controller.abort(), 55_000)
       const res = await fetch(`/api/inventory?steamId=${encodeURIComponent(steamId)}`, {
         signal: controller.signal,
+        credentials: "same-origin",
       })
       clearTimeout(timer)
       if (res.status === 429) throw new Error("rate_limited")
@@ -386,7 +387,15 @@ function InventoryTab({
       const data = await res.json()
       if (data.error === "private") { setError("private"); setInvItems([]); setTotal(0) }
       else if (data.error === "timeout") { setError("timeout"); setInvItems([]); setTotal(0) }
-      else if (data.error) { setError("error"); setInvItems([]); setTotal(0) }
+      else if (
+        data.error === "steam_429" ||
+        data.error === "steam_503" ||
+        data.error === "steam_unavailable"
+      ) {
+        setError("steam_busy")
+        setInvItems([])
+        setTotal(0)
+      } else if (data.error) { setError("error"); setInvItems([]); setTotal(0) }
       else {
         const safe = (data.items ?? []).filter(
           (item: unknown): item is InventoryItem =>
@@ -460,7 +469,11 @@ function InventoryTab({
     <div className="flex flex-col items-center justify-center gap-3 py-16">
       <Package className="h-10 w-10 text-muted-foreground" />
       <p className="text-xs text-muted-foreground">
-        {error === "timeout" ? t("inventory.timeout") : t("inventory.error")}
+        {error === "timeout"
+          ? t("inventory.timeout")
+          : error === "steam_busy"
+            ? t("inventory.steamBusy")
+            : t("inventory.error")}
       </p>
       <Button variant="outline" size="sm" onClick={() => { loadedFor.current = null; void fetchInv() }} className="border-border">
         <RefreshCw className="mr-1.5 h-3 w-3" />{t("inventory.retry")}

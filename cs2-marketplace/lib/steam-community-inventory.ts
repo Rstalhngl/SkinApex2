@@ -6,19 +6,24 @@ const execFileAsync = promisify(execFile)
 
 const PAGE_SIZE = 2000
 const STEAM_FETCH_MS = 25_000
-const MIN_GAP_MS = 8_000
+const MIN_GAP_MS = Number(process.env.STEAM_INVENTORY_GAP_MS) || 3_000
+const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 600
 const MAX_ATTEMPTS = 1
 
 let lastFetchAt = 0
+let lastFetchSteamId: string | null = null
 let fetchChain: Promise<void> = Promise.resolve()
 
 /** Serialize Steam Community inventory calls — one IP, strict rate limits. */
-async function throttleSteamCommunity(): Promise<void> {
+async function throttleSteamCommunity(steamId: string, paginationPage: boolean): Promise<void> {
   const run = async () => {
     const now = Date.now()
-    const wait = lastFetchAt + MIN_GAP_MS - now
+    const gap =
+      paginationPage && lastFetchSteamId === steamId ? PAGE_GAP_MS : MIN_GAP_MS
+    const wait = lastFetchAt + gap - now
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
     lastFetchAt = Date.now()
+    lastFetchSteamId = steamId
   }
   const next = fetchChain.then(run, run)
   fetchChain = next.then(() => undefined, () => undefined)
@@ -70,8 +75,10 @@ async function fetchInventoryJsonViaCurl(url: string, steamId: string): Promise<
     [
       "-sS",
       "--compressed",
+      "--connect-timeout",
+      "12",
       "--max-time",
-      "25",
+      "22",
       "-w",
       "\n%{http_code}",
       "-H",
@@ -103,7 +110,7 @@ async function fetchInventoryJson(
 
   const url = `https://steamcommunity.com/inventory/${steamId}/730/2?${params}`
 
-  await throttleSteamCommunity()
+  await throttleSteamCommunity(steamId, Boolean(startAssetId))
 
   // On VPS, Node fetch often gets steam_429 while /usr/bin/curl returns 200 (same as manual SSH test).
   const useCurlFirst =

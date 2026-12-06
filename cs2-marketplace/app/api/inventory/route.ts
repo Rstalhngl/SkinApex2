@@ -13,6 +13,7 @@ import { isSession, requireSession } from "@/lib/api-auth"
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
 const INV_RESPONSE_CACHE_MS = 600_000
 const INV_STALE_MAX_MS = 45 * 60_000
+const INV_LOAD_TIMEOUT_MS = 48_000
 
 type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
 const invResponseCache = new Map<string, InvCacheEntry>()
@@ -30,6 +31,22 @@ function returnStaleIfAny(steamId: string, reason: string) {
     })
   }
   return null
+}
+
+function withInventoryTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms)
+    promise.then(
+      (v) => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      (e) => {
+        clearTimeout(timer)
+        reject(e)
+      },
+    )
+  })
 }
 
 async function loadInventoryFromSteam(steamId: string): Promise<{ items: InventoryItem[]; total: number }> {
@@ -178,7 +195,10 @@ export async function GET(request: NextRequest) {
   try {
     let pending = inflightBySteamId.get(steamId)
     if (!pending) {
-      pending = loadInventoryFromSteam(steamId).finally(() => {
+      pending = withInventoryTimeout(
+        loadInventoryFromSteam(steamId),
+        INV_LOAD_TIMEOUT_MS,
+      ).finally(() => {
         inflightBySteamId.delete(steamId)
       })
       inflightBySteamId.set(steamId, pending)
