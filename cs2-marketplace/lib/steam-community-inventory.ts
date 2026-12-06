@@ -9,7 +9,7 @@ const STEAM_FETCH_MS = 25_000
 const MIN_GAP_MS = Number(process.env.STEAM_INVENTORY_GAP_MS) || 5_000
 const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 800
 const STEAM_429_RETRY_WAIT_MS = Number(process.env.STEAM_INVENTORY_429_RETRY_MS) || 22_000
-const STEAM_429_COOLDOWN_MS = Number(process.env.STEAM_INVENTORY_COOLDOWN_MS) || 10 * 60_000
+const STEAM_429_COOLDOWN_MS = Number(process.env.STEAM_INVENTORY_COOLDOWN_MS) || 15 * 60_000
 const MAX_ATTEMPTS = 1
 
 let steam429Until = 0

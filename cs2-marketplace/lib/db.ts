@@ -134,6 +134,13 @@ async function initSchema(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_offers_buyer ON offers ((payload->>'buyerId'));
     CREATE INDEX IF NOT EXISTS idx_notifications_steam ON notifications ((payload->>'steamId'));
     CREATE INDEX IF NOT EXISTS idx_wallet_tx_steam ON wallet_transactions (steam_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS inventory_snapshots (
+      steam_id TEXT PRIMARY KEY,
+      items JSONB NOT NULL,
+      total INT NOT NULL DEFAULT 0,
+      fetched_at BIGINT NOT NULL
+    );
   `)
 }
 

@@ -453,6 +453,9 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
         )
         setInventoryItems(safe)
         setTotal(data.total ?? safe.length)
+        if ("stale" in data && data.stale) {
+          toast.info(t("inventory.steamBusy"))
+        }
       }
     } catch (e) {
       setFetchError(e instanceof Error && e.name === "AbortError" ? "timeout" : "error")

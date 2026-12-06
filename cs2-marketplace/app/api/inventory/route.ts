@@ -8,6 +8,11 @@ import {
   fetchSteamInventoryPage,
   getSteamInventoryRateLimitRemainingMs,
 } from "@/lib/steam-community-inventory"
+import {
+  getInventorySnapshot,
+  saveInventorySnapshot,
+  type InventorySnapshot,
+} from "@/lib/inventory-snapshot-store"
 import { cacheUserAssetIds } from "@/lib/steam-inventory"
 import { cancelActiveListingsForSeller } from "@/lib/listings-store"
 import { publishListingsChanged } from "@/lib/ws-publish"
@@ -16,18 +21,43 @@ import { isSession, requireSession } from "@/lib/api-auth"
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
 const INV_RESPONSE_CACHE_MS = 900_000
 const INV_STALE_MAX_MS = 45 * 60_000
+const INV_SNAPSHOT_STALE_MAX_MS = 24 * 60 * 60_000
 const INV_LOAD_TIMEOUT_MS = 48_000
+const MIN_STEAM_FETCH_GAP_MS = Number(process.env.STEAM_INVENTORY_USER_GAP_MS) || 120_000
 
 type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
 const invResponseCache = new Map<string, InvCacheEntry>()
 const inflightBySteamId = new Map<string, Promise<{ items: InventoryItem[]; total: number }>>()
+const lastSteamFetchAt = new Map<string, number>()
 
-function returnStaleIfAny(steamId: string, reason: string) {
-  const stale = invResponseCache.get(steamId)
-  if (stale && Date.now() - stale.at < INV_STALE_MAX_MS) {
+function memoryEntryFromSnapshot(snap: InventorySnapshot): InvCacheEntry {
+  return { items: snap.items, total: snap.total, at: snap.fetchedAt }
+}
+
+function hydrateMemoryFromSnapshot(steamId: string, snap: InventorySnapshot): InvCacheEntry {
+  const entry = memoryEntryFromSnapshot(snap)
+  invResponseCache.set(steamId, entry)
+  return entry
+}
+
+async function returnStaleIfAny(steamId: string, reason: string) {
+  const mem = invResponseCache.get(steamId)
+  const maxAge = reason === "steam_429" ? INV_SNAPSHOT_STALE_MAX_MS : INV_STALE_MAX_MS
+  if (mem && Date.now() - mem.at < maxAge) {
     return NextResponse.json({
-      items: stale.items,
-      total: stale.total,
+      items: mem.items,
+      total: mem.total,
+      cached: true,
+      stale: true,
+      staleReason: reason,
+    })
+  }
+  const snap = await getInventorySnapshot(steamId)
+  if (snap && Date.now() - snap.fetchedAt < maxAge) {
+    hydrateMemoryFromSnapshot(steamId, snap)
+    return NextResponse.json({
+      items: snap.items,
+      total: snap.total,
       cached: true,
       stale: true,
       staleReason: reason,
@@ -72,7 +102,10 @@ async function loadInventoryFromSteam(steamId: string): Promise<{ items: Invento
 
   const items = parseInventory(allAssets, allDescriptions)
   cacheUserAssetIds(steamId, items.map((item) => item.assetId))
-  invResponseCache.set(steamId, { items, total, at: Date.now() })
+  const at = Date.now()
+  invResponseCache.set(steamId, { items, total, at })
+  lastSteamFetchAt.set(steamId, at)
+  await saveInventorySnapshot(steamId, { items, total, fetchedAt: at })
   return { items, total }
 }
 
@@ -190,20 +223,40 @@ export async function GET(request: NextRequest) {
   }
 
   const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1"
-  const cached = invResponseCache.get(steamId)
+  let cached = invResponseCache.get(steamId)
+  if (!cached) {
+    const snap = await getInventorySnapshot(steamId)
+    if (snap) cached = hydrateMemoryFromSnapshot(steamId, snap)
+  }
+
   if (!forceRefresh && cached && Date.now() - cached.at < INV_RESPONSE_CACHE_MS) {
     return NextResponse.json({ items: cached.items, total: cached.total, cached: true })
   }
 
   const rateLimitMs = getSteamInventoryRateLimitRemainingMs()
   if (rateLimitMs > 0) {
-    const staleRes = returnStaleIfAny(steamId, "steam_429")
+    const staleRes = await returnStaleIfAny(steamId, "steam_429")
     if (staleRes) return staleRes
     return NextResponse.json({
       error: "steam_429",
       items: [],
       retryAfterSeconds: Math.ceil(rateLimitMs / 1000),
     })
+  }
+
+  const lastFetch = lastSteamFetchAt.get(steamId) ?? cached?.at ?? 0
+  const userGapRemaining = lastFetch + MIN_STEAM_FETCH_GAP_MS - Date.now()
+  if (userGapRemaining > 0) {
+    if (cached) {
+      return NextResponse.json({
+        items: cached.items,
+        total: cached.total,
+        cached: true,
+        stale: true,
+        staleReason: "user_throttle",
+        retryAfterSeconds: Math.ceil(userGapRemaining / 1000),
+      })
+    }
   }
 
   try {
@@ -228,7 +281,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "private", items: [], listingsClosed })
     }
     if (msg.startsWith("steam_")) {
-      const staleRes = returnStaleIfAny(steamId, msg)
+      const staleRes = await returnStaleIfAny(steamId, msg)
       if (staleRes) return staleRes
       const retryAfterSeconds =
         msg === "steam_429"
@@ -241,12 +294,12 @@ export async function GET(request: NextRequest) {
       })
     }
     if (msg.includes("TimeoutError") || msg.includes("aborted")) {
-      const staleRes = returnStaleIfAny(steamId, "timeout")
+      const staleRes = await returnStaleIfAny(steamId, "timeout")
       if (staleRes) return staleRes
       return NextResponse.json({ error: "timeout", items: [] })
     }
     console.error("Inventory fetch error:", e)
-    const staleRes = returnStaleIfAny(steamId, "fetch_failed")
+    const staleRes = await returnStaleIfAny(steamId, "fetch_failed")
     if (staleRes) return staleRes
     return NextResponse.json({ error: "fetch_failed", items: [] })
   }
