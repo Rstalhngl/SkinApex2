@@ -64,8 +64,9 @@ function parseInventoryJson(jsonStr: string): SteamInventoryPageRaw {
 
 /** VPS: Node fetch often gets 429 while system curl succeeds — same URL as manual SSH test. */
 async function fetchInventoryJsonViaCurl(url: string, steamId: string): Promise<SteamInventoryPageRaw> {
+  const curlBin = process.env.CURL_PATH?.trim() || "/usr/bin/curl"
   const { stdout } = await execFileAsync(
-    "curl",
+    curlBin,
     [
       "-sS",
       "--compressed",
