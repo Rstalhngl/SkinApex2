@@ -11,10 +11,50 @@ import { publishListingsChanged } from "@/lib/ws-publish"
 import { isSession, requireSession } from "@/lib/api-auth"
 
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
-const INV_RESPONSE_CACHE_MS = 120_000
+const INV_RESPONSE_CACHE_MS = 600_000
+const INV_STALE_MAX_MS = 45 * 60_000
 
 type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
 const invResponseCache = new Map<string, InvCacheEntry>()
+const inflightBySteamId = new Map<string, Promise<{ items: InventoryItem[]; total: number }>>()
+
+function returnStaleIfAny(steamId: string, reason: string) {
+  const stale = invResponseCache.get(steamId)
+  if (stale && Date.now() - stale.at < INV_STALE_MAX_MS) {
+    return NextResponse.json({
+      items: stale.items,
+      total: stale.total,
+      cached: true,
+      stale: true,
+      staleReason: reason,
+    })
+  }
+  return null
+}
+
+async function loadInventoryFromSteam(steamId: string): Promise<{ items: InventoryItem[]; total: number }> {
+  const page1 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId)
+  let allAssets = [...page1.assets]
+  let allDescriptions = [...page1.descriptions]
+  const total = page1.total
+
+  if (page1.more && page1.lastAssetId) {
+    const page2 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId, page1.lastAssetId)
+    allAssets = [...allAssets, ...page2.assets]
+    allDescriptions = [...allDescriptions, ...page2.descriptions]
+
+    if (page2.more && page2.lastAssetId) {
+      const page3 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId, page2.lastAssetId)
+      allAssets = [...allAssets, ...page3.assets]
+      allDescriptions = [...allDescriptions, ...page3.descriptions]
+    }
+  }
+
+  const items = parseInventory(allAssets, allDescriptions)
+  cacheUserAssetIds(steamId, items.map((item) => item.assetId))
+  invResponseCache.set(steamId, { items, total, at: Date.now() })
+  return { items, total }
+}
 
 interface SteamAsset {
   appid: number
@@ -136,26 +176,14 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const page1 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId)
-    let allAssets = [...page1.assets]
-    let allDescriptions = [...page1.descriptions]
-    const total = page1.total
-
-    if (page1.more && page1.lastAssetId) {
-      const page2 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId, page1.lastAssetId)
-      allAssets = [...allAssets, ...page2.assets]
-      allDescriptions = [...allDescriptions, ...page2.descriptions]
-
-      if (page2.more && page2.lastAssetId) {
-        const page3 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId, page2.lastAssetId)
-        allAssets = [...allAssets, ...page3.assets]
-        allDescriptions = [...allDescriptions, ...page3.descriptions]
-      }
+    let pending = inflightBySteamId.get(steamId)
+    if (!pending) {
+      pending = loadInventoryFromSteam(steamId).finally(() => {
+        inflightBySteamId.delete(steamId)
+      })
+      inflightBySteamId.set(steamId, pending)
     }
-
-    const items = parseInventory(allAssets, allDescriptions)
-    cacheUserAssetIds(steamId, items.map((item) => item.assetId))
-    invResponseCache.set(steamId, { items, total, at: Date.now() })
+    const { items, total } = await pending
     return NextResponse.json({ items, total })
 
   } catch (e: unknown) {
@@ -165,11 +193,19 @@ export async function GET(request: NextRequest) {
       if (listingsClosed > 0) publishListingsChanged()
       return NextResponse.json({ error: "private", items: [], listingsClosed })
     }
-    if (msg.startsWith("steam_")) return NextResponse.json({ error: msg, items: [] })
+    if (msg.startsWith("steam_")) {
+      const staleRes = returnStaleIfAny(steamId, msg)
+      if (staleRes) return staleRes
+      return NextResponse.json({ error: msg, items: [] })
+    }
     if (msg.includes("TimeoutError") || msg.includes("aborted")) {
+      const staleRes = returnStaleIfAny(steamId, "timeout")
+      if (staleRes) return staleRes
       return NextResponse.json({ error: "timeout", items: [] })
     }
     console.error("Inventory fetch error:", e)
+    const staleRes = returnStaleIfAny(steamId, "fetch_failed")
+    if (staleRes) return staleRes
     return NextResponse.json({ error: "fetch_failed", items: [] })
   }
 }

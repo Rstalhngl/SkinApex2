@@ -391,7 +391,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
   // Ref prevents duplicate fetches within same open session
   const hasFetched = useRef(false)
 
-  const fetchInventory = async () => {
+  const fetchInventory = async (forceRefresh = false) => {
     const steamId = steamProfile?.steamId
     if (!steamId) return
 
@@ -400,14 +400,22 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
 
     try {
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 25_000)
-      const res = await fetch(`/api/inventory?steamId=${encodeURIComponent(steamId)}`, {
+      const timer = setTimeout(() => controller.abort(), 55_000)
+      const qs = new URLSearchParams({ steamId })
+      if (forceRefresh) qs.set("refresh", "1")
+      const res = await fetch(`/api/inventory?${qs.toString()}`, {
         signal: controller.signal,
         credentials: "same-origin",
       })
       clearTimeout(timer)
       if (res.status === 401) {
         setFetchError("unauthorized")
+        setInventoryItems([])
+        setTotal(0)
+        return
+      }
+      if (res.status === 403) {
+        setFetchError("forbidden")
         setInventoryItems([])
         setTotal(0)
         return
@@ -511,7 +519,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
 
   const handleRefresh = () => {
     hasFetched.current = false
-    fetchInventory()
+    void fetchInventory(true)
   }
 
   // Derived lists
@@ -600,6 +608,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
                   {fetchError === "timeout" ? t("inventory.timeout")
                     : fetchError === "steam_busy" ? t("inventory.steamBusy")
                       : fetchError === "unauthorized" ? t("inventory.unauthorized")
+                      : fetchError === "forbidden" ? t("inventory.forbidden")
                         : fetchError === "rate_limited" ? t("inventory.steamBusy")
                           : t("inventory.error")}
                 </p>

@@ -2,8 +2,8 @@ import { gunzipSync, inflateSync } from "zlib"
 
 const PAGE_SIZE = 2000
 const STEAM_FETCH_MS = 25_000
-const MIN_GAP_MS = 4_000
-const MAX_ATTEMPTS = 6
+const MIN_GAP_MS = 8_000
+const MAX_ATTEMPTS = 2
 
 let lastFetchAt = 0
 let fetchChain: Promise<void> = Promise.resolve()
@@ -72,7 +72,9 @@ async function fetchInventoryJson(
     lastStatus = res.status
 
     if (res.status === 429 || res.status === 503) {
-      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)))
+      if (attempt < MAX_ATTEMPTS - 1) {
+        await new Promise((r) => setTimeout(r, 12_000 * (attempt + 1)))
+      }
       continue
     }
 
