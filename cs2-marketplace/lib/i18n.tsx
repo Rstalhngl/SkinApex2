@@ -723,7 +723,8 @@ const tr: Dict = {
   "inventory.loading": "Envanter yükleniyor...",
   "inventory.empty": "CS2 item bulunamadı.",
   "inventory.private": "Envanter Gizli",
-  "inventory.privateDesc": "Burada itemlerinizi görmek için Steam envanterinizi herkese açık yapın.",
+  "inventory.privateDesc":
+    "Steam'e giriş yapmışken kendi envanterinizi her zaman görürsünüz. SkinApex giriş yapmadan çeker — Profil ve Envanter ayarı Herkese açık (Public) olmalı; sadece Arkadaşlar yetmez. Gizli pencerede profilinize bakarak test edin.",
   "inventory.makePublic": "Steam Gizlilik Ayarlarını Aç",
   "inventory.error": "Envanter yüklenemedi. Tekrar deneyin.",
   "inventory.steamBusy": "Steam yoğun (limit). 1 dakika bekleyip tekrar deneyin.",

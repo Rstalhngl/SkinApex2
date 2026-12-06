@@ -377,7 +377,9 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
   // Inventory data
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [fetchError, setFetchError] = useState<"private" | "timeout" | "error" | null>(null)
+  const [fetchError, setFetchError] = useState<
+    "private" | "timeout" | "error" | "steam_busy" | "unauthorized" | "rate_limited" | "forbidden" | null
+  >(null)
   const [total, setTotal] = useState(0)
 
   // Listing dialog state — lifted here so dialog renders OUTSIDE SheetContent
