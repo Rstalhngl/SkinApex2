@@ -424,7 +424,8 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
         setFetchError(
           data.error === "private" ? "private"
             : data.error === "timeout" ? "timeout"
-              : data.error === "steam_429" || data.error === "steam_503" ? "steam_busy"
+              : data.error === "steam_429" || data.error === "steam_503" || data.error === "steam_unavailable"
+                ? "steam_busy"
                 : "error",
         )
         setInventoryItems([])

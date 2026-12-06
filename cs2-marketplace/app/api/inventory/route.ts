@@ -4,19 +4,17 @@ import {
 } from "@/lib/item-wear"
 import { resolveItemType } from "@/lib/skins"
 import { NextRequest, NextResponse } from "next/server"
-import zlib from "zlib"
-import { promisify } from "util"
+import { fetchSteamInventoryPage } from "@/lib/steam-community-inventory"
 import { cacheUserAssetIds } from "@/lib/steam-inventory"
 import { cancelActiveListingsForSeller } from "@/lib/listings-store"
 import { publishListingsChanged } from "@/lib/ws-publish"
 import { isSession, requireSession } from "@/lib/api-auth"
 
-const gunzip = promisify(zlib.gunzip)
-const inflate = promisify(zlib.inflate)
-
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
-const PAGE_SIZE = 2000  // Steam's maximum per request
-const STEAM_FETCH_MS = 20_000
+const INV_RESPONSE_CACHE_MS = 120_000
+
+type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
+const invResponseCache = new Map<string, InvCacheEntry>()
 
 interface SteamAsset {
   appid: number
@@ -65,68 +63,6 @@ const RARITY_ORDER = [
   "Restricted", "Exotic", "Exceptional", "Mil-Spec Grade", "Remarkable",
   "Distinguished", "Industrial Grade", "High Grade", "Consumer Grade", "Base Grade",
 ]
-
-async function fetchPage(steamId: string, startAssetId?: string): Promise<{
-  assets: SteamAsset[]
-  descriptions: SteamDescription[]
-  total: number
-  more: boolean
-  lastAssetId?: string
-}> {
-  const params = new URLSearchParams({
-    l: "english",
-    count: String(PAGE_SIZE),
-  })
-  if (startAssetId) params.set("start_assetid", startAssetId)
-
-  const url = `https://steamcommunity.com/inventory/${steamId}/730/2?${params}`
-  const headers = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    Accept: "application/json",
-    Referer: `https://steamcommunity.com/profiles/${steamId}/inventory/`,
-  }
-
-  let res: Response | null = null
-  for (let attempt = 0; attempt < 3; attempt++) {
-    res = await fetch(url, {
-      headers,
-      cache: "no-store",
-      signal: AbortSignal.timeout(STEAM_FETCH_MS),
-    })
-    if (res.status !== 429 && res.status !== 503) break
-    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)))
-  }
-  if (!res) throw new Error("fetch_failed")
-
-  if (res.status === 403 || res.status === 401) throw new Error("private")
-  if (!res.ok) throw new Error(`steam_${res.status}`)
-
-  // Decompress if needed
-  const buffer = Buffer.from(await res.arrayBuffer())
-  const encoding = res.headers.get("content-encoding") || ""
-
-  let jsonStr: string
-  try {
-    if (encoding.includes("gzip")) jsonStr = (await gunzip(buffer)).toString("utf-8")
-    else if (encoding.includes("deflate")) jsonStr = (await inflate(buffer)).toString("utf-8")
-    else jsonStr = buffer.toString("utf-8")
-  } catch {
-    jsonStr = buffer.toString("utf-8")
-  }
-
-  if (!jsonStr || jsonStr.trim() === "null") throw new Error("private")
-
-  const data = JSON.parse(jsonStr)
-  if (!data || data.success === false) throw new Error("private")
-
-  return {
-    assets: data.assets || [],
-    descriptions: data.descriptions || [],
-    total: data.total_inventory_count || 0,
-    more: data.more === 1,
-    lastAssetId: data.last_assetid,
-  }
-}
 
 function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[]): InventoryItem[] {
   const descMap = new Map<string, SteamDescription>()
@@ -193,21 +129,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 })
   }
 
+  const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1"
+  const cached = invResponseCache.get(steamId)
+  if (!forceRefresh && cached && Date.now() - cached.at < INV_RESPONSE_CACHE_MS) {
+    return NextResponse.json({ items: cached.items, total: cached.total, cached: true })
+  }
+
   try {
-    // Fetch first page
-    const page1 = await fetchPage(steamId)
+    const page1 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId)
     let allAssets = [...page1.assets]
     let allDescriptions = [...page1.descriptions]
     const total = page1.total
 
-    // If inventory has more pages, fetch them (up to 3 pages = 6000 items max)
     if (page1.more && page1.lastAssetId) {
-      const page2 = await fetchPage(steamId, page1.lastAssetId)
+      const page2 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId, page1.lastAssetId)
       allAssets = [...allAssets, ...page2.assets]
       allDescriptions = [...allDescriptions, ...page2.descriptions]
 
       if (page2.more && page2.lastAssetId) {
-        const page3 = await fetchPage(steamId, page2.lastAssetId)
+        const page3 = await fetchSteamInventoryPage<SteamAsset, SteamDescription>(steamId, page2.lastAssetId)
         allAssets = [...allAssets, ...page3.assets]
         allDescriptions = [...allDescriptions, ...page3.descriptions]
       }
@@ -215,6 +155,7 @@ export async function GET(request: NextRequest) {
 
     const items = parseInventory(allAssets, allDescriptions)
     cacheUserAssetIds(steamId, items.map((item) => item.assetId))
+    invResponseCache.set(steamId, { items, total, at: Date.now() })
     return NextResponse.json({ items, total })
 
   } catch (e: unknown) {
