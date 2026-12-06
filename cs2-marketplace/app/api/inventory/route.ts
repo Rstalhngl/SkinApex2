@@ -4,14 +4,17 @@ import {
 } from "@/lib/item-wear"
 import { resolveItemType } from "@/lib/skins"
 import { NextRequest, NextResponse } from "next/server"
-import { fetchSteamInventoryPage } from "@/lib/steam-community-inventory"
+import {
+  fetchSteamInventoryPage,
+  getSteamInventoryRateLimitRemainingMs,
+} from "@/lib/steam-community-inventory"
 import { cacheUserAssetIds } from "@/lib/steam-inventory"
 import { cancelActiveListingsForSeller } from "@/lib/listings-store"
 import { publishListingsChanged } from "@/lib/ws-publish"
 import { isSession, requireSession } from "@/lib/api-auth"
 
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
-const INV_RESPONSE_CACHE_MS = 600_000
+const INV_RESPONSE_CACHE_MS = 900_000
 const INV_STALE_MAX_MS = 45 * 60_000
 const INV_LOAD_TIMEOUT_MS = 48_000
 
@@ -192,6 +195,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ items: cached.items, total: cached.total, cached: true })
   }
 
+  const rateLimitMs = getSteamInventoryRateLimitRemainingMs()
+  if (rateLimitMs > 0) {
+    const staleRes = returnStaleIfAny(steamId, "steam_429")
+    if (staleRes) return staleRes
+    return NextResponse.json({
+      error: "steam_429",
+      items: [],
+      retryAfterSeconds: Math.ceil(rateLimitMs / 1000),
+    })
+  }
+
   try {
     let pending = inflightBySteamId.get(steamId)
     if (!pending) {
@@ -216,7 +230,15 @@ export async function GET(request: NextRequest) {
     if (msg.startsWith("steam_")) {
       const staleRes = returnStaleIfAny(steamId, msg)
       if (staleRes) return staleRes
-      return NextResponse.json({ error: msg, items: [] })
+      const retryAfterSeconds =
+        msg === "steam_429"
+          ? Math.ceil(getSteamInventoryRateLimitRemainingMs() / 1000) || undefined
+          : undefined
+      return NextResponse.json({
+        error: msg,
+        items: [],
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+      })
     }
     if (msg.includes("TimeoutError") || msg.includes("aborted")) {
       const staleRes = returnStaleIfAny(steamId, "timeout")

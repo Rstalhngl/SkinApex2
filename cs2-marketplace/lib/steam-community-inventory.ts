@@ -6,13 +6,31 @@ const execFileAsync = promisify(execFile)
 
 const PAGE_SIZE = 2000
 const STEAM_FETCH_MS = 25_000
-const MIN_GAP_MS = Number(process.env.STEAM_INVENTORY_GAP_MS) || 3_000
-const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 600
+const MIN_GAP_MS = Number(process.env.STEAM_INVENTORY_GAP_MS) || 5_000
+const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 800
+const STEAM_429_RETRY_WAIT_MS = Number(process.env.STEAM_INVENTORY_429_RETRY_MS) || 22_000
+const STEAM_429_COOLDOWN_MS = Number(process.env.STEAM_INVENTORY_COOLDOWN_MS) || 10 * 60_000
 const MAX_ATTEMPTS = 1
 
+let steam429Until = 0
 let lastFetchAt = 0
 let lastFetchSteamId: string | null = null
 let fetchChain: Promise<void> = Promise.resolve()
+
+/** Milliseconds until Steam inventory calls are allowed again after a 429. */
+export function getSteamInventoryRateLimitRemainingMs(): number {
+  return Math.max(0, steam429Until - Date.now())
+}
+
+function markSteam429Cooldown(): void {
+  steam429Until = Date.now() + STEAM_429_COOLDOWN_MS
+}
+
+function ensureSteamInventoryAllowed(): void {
+  if (getSteamInventoryRateLimitRemainingMs() > 0) {
+    throw new Error("steam_429")
+  }
+}
 
 /** Serialize Steam Community inventory calls — one IP, strict rate limits. */
 async function throttleSteamCommunity(steamId: string, paginationPage: boolean): Promise<void> {
@@ -67,8 +85,7 @@ function parseInventoryJson(jsonStr: string): SteamInventoryPageRaw {
   return data
 }
 
-/** VPS: Node fetch often gets 429 while system curl succeeds — same URL as manual SSH test. */
-async function fetchInventoryJsonViaCurl(url: string, steamId: string): Promise<SteamInventoryPageRaw> {
+async function curlInventoryOnce(url: string, steamId: string): Promise<SteamInventoryPageRaw> {
   const curlBin = process.env.CURL_PATH?.trim() || "/usr/bin/curl"
   const { stdout } = await execFileAsync(
     curlBin,
@@ -98,13 +115,35 @@ async function fetchInventoryJsonViaCurl(url: string, steamId: string): Promise<
   if (httpCode === 403 || httpCode === 401) throw new Error("private")
   if (httpCode === 429) throw new Error("steam_429")
   if (httpCode < 200 || httpCode >= 300) throw new Error(`steam_${httpCode}`)
+  if (!body.trim() || body.trim() === "null") {
+    throw new Error(httpCode === 200 ? "steam_429" : "steam_unavailable")
+  }
   return parseInventoryJson(body)
+}
+
+/** VPS: Node fetch often gets 429 while system curl succeeds — same URL as manual SSH test. */
+async function fetchInventoryJsonViaCurl(url: string, steamId: string): Promise<SteamInventoryPageRaw> {
+  try {
+    return await curlInventoryOnce(url, steamId)
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg !== "steam_429") throw e
+    await new Promise((r) => setTimeout(r, STEAM_429_RETRY_WAIT_MS))
+    try {
+      return await curlInventoryOnce(url, steamId)
+    } catch (retryErr: unknown) {
+      const retryMsg = retryErr instanceof Error ? retryErr.message : String(retryErr)
+      if (retryMsg === "steam_429") markSteam429Cooldown()
+      throw retryErr
+    }
+  }
 }
 
 async function fetchInventoryJson(
   steamId: string,
   startAssetId?: string,
 ): Promise<SteamInventoryPageRaw> {
+  ensureSteamInventoryAllowed()
   const params = new URLSearchParams({ l: "english", count: String(PAGE_SIZE) })
   if (startAssetId) params.set("start_assetid", startAssetId)
 
@@ -122,6 +161,7 @@ async function fetchInventoryJson(
       return await fetchInventoryJsonViaCurl(url, steamId)
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e)
+      if (msg === "steam_429") markSteam429Cooldown()
       if (msg === "private" || (msg.startsWith("steam_") && msg !== "steam_unavailable")) throw e
     }
   }
