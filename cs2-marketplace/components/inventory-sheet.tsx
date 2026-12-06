@@ -401,9 +401,21 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
       const timer = setTimeout(() => controller.abort(), 25_000)
       const res = await fetch(`/api/inventory?steamId=${encodeURIComponent(steamId)}`, {
         signal: controller.signal,
+        credentials: "same-origin",
       })
       clearTimeout(timer)
-      if (res.status === 429) throw new Error("rate_limited")
+      if (res.status === 401) {
+        setFetchError("unauthorized")
+        setInventoryItems([])
+        setTotal(0)
+        return
+      }
+      if (res.status === 429) {
+        setFetchError("rate_limited")
+        setInventoryItems([])
+        setTotal(0)
+        return
+      }
       if (!res.ok) throw new Error(`http_${res.status}`)
 
       const data: ApiResponse = await res.json()
@@ -412,7 +424,8 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
         setFetchError(
           data.error === "private" ? "private"
             : data.error === "timeout" ? "timeout"
-              : "error",
+              : data.error === "steam_429" || data.error === "steam_503" ? "steam_busy"
+                : "error",
         )
         setInventoryItems([])
         setTotal(0)
@@ -577,11 +590,15 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
             )}
 
             {/* General fetch error */}
-            {!loading && (fetchError === "error" || fetchError === "timeout") && (
+            {!loading && fetchError && fetchError !== "private" && (
               <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
                 <Package className="h-10 w-10 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  {fetchError === "timeout" ? t("inventory.timeout") : t("inventory.error")}
+                  {fetchError === "timeout" ? t("inventory.timeout")
+                    : fetchError === "steam_busy" ? t("inventory.steamBusy")
+                      : fetchError === "unauthorized" ? t("inventory.unauthorized")
+                        : fetchError === "rate_limited" ? t("inventory.steamBusy")
+                          : t("inventory.error")}
                 </p>
                 <Button
                   variant="outline"

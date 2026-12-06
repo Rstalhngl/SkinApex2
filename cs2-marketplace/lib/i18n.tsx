@@ -265,6 +265,8 @@ const en: Dict = {
   "inventory.privateDesc": "Set your Steam inventory to public to view items here.",
   "inventory.makePublic": "Open Steam Privacy Settings",
   "inventory.error": "Could not load inventory. Try again.",
+  "inventory.steamBusy": "Steam is busy (rate limit). Wait a minute and retry.",
+  "inventory.unauthorized": "Session expired. Log out and sign in with Steam again.",
   "inventory.timeout": "Steam took too long to respond. Try again.",
   "inventory.retry": "Retry",
   "inventory.tradable": "Tradable",

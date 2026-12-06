@@ -80,16 +80,23 @@ async function fetchPage(steamId: string, startAssetId?: string): Promise<{
   if (startAssetId) params.set("start_assetid", startAssetId)
 
   const url = `https://steamcommunity.com/inventory/${steamId}/730/2?${params}`
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    Accept: "application/json",
+    Referer: `https://steamcommunity.com/profiles/${steamId}/inventory/`,
+  }
 
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-      "Accept": "application/json",
-      "Referer": `https://steamcommunity.com/profiles/${steamId}/inventory/`,
-    },
-    cache: "no-store",
-    signal: AbortSignal.timeout(STEAM_FETCH_MS),
-  })
+  let res: Response | null = null
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await fetch(url, {
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(STEAM_FETCH_MS),
+    })
+    if (res.status !== 429 && res.status !== 503) break
+    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)))
+  }
+  if (!res) throw new Error("fetch_failed")
 
   if (res.status === 403 || res.status === 401) throw new Error("private")
   if (!res.ok) throw new Error(`steam_${res.status}`)
