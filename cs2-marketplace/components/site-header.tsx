@@ -163,7 +163,7 @@ export function SiteHeader({
             </button>
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="flex items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               <span className="h-8 w-8 overflow-hidden rounded-lg bg-input">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
