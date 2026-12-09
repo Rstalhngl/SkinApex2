@@ -25,6 +25,7 @@ import { useMarket } from "@/components/market-provider"
 import { CURRENT_USER, formatPrice, steamInventoryUrl, steamProfileUrl } from "@/lib/skins"
 import { usableSteamName } from "@/lib/steam-name"
 import { WalletBalance } from "@/components/wallet-balance"
+import { CurrencySwitch } from "@/components/currency-switch"
 import { LANGS, useI18n } from "@/lib/i18n"
 import { apiFetch } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
@@ -139,6 +140,8 @@ export function SiteHeader({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <CurrencySwitch />
 
           <NotificationsBell />
           <WishlistSheet />

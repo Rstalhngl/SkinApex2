@@ -9,6 +9,9 @@ const SUPPORT = SUPPORT_EMAIL
 /** Chat + missing footer/support strings merged into each language dict. */
 export const LOCALE_EXTRAS: Record<Lang, Dict> = {
   en: {
+    "header.currency": "Currency",
+    "header.currencySearch": "Search currencies",
+    "checkout.chargedTry": "Charged in Turkish lira: {amount}",
     "profile.unnamed": "Steam user",
     "home.welcomeTitle": "CS2 skin marketplace",
     "home.welcomeBody": "Sign in with Steam, list an item from your inventory, and buyers pay from their wallet. Delivery is a Steam trade.",
@@ -67,6 +70,9 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
       "Sellers must deliver within **2 hours**. Disputes go through support. Steam OpenID login only.",
   },
   tr: {
+    "header.currency": "Para birimi",
+    "header.currencySearch": "Para birimi ara",
+    "checkout.chargedTry": "Tahsilat Türk lirası: {amount}",
     "profile.unnamed": "Steam kullanıcısı",
     "home.welcomeTitle": "CS2 skin pazarı",
     "home.welcomeBody": "Steam ile giriş yap, envanterinden ilan ver, alıcı bakiyesiyle öder. Teslimat Steam takasıdır.",

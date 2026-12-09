@@ -30,6 +30,7 @@ import {
 import { ProfileCompletionDialog } from "@/components/profile-completion-dialog"
 import { apiFetch } from "@/lib/api-client"
 import { checkoutErrorMessage } from "@/lib/checkout-errors"
+import { useCurrency } from "@/lib/currency"
 import { useI18n } from "@/lib/i18n"
 import { readBalanceHidden, writeBalanceHidden } from "@/lib/wallet-visibility"
 import {
@@ -85,6 +86,7 @@ const MarketContext = createContext<MarketContextValue | null>(null)
 
 export function MarketProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n()
+  useCurrency()
   const router = useRouter()
   const searchParams = useSearchParams()
 

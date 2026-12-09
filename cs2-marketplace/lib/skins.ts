@@ -1,3 +1,5 @@
+import { formatTryAmount } from "@/lib/display-fx"
+
 export type Exterior = "FN" | "MW" | "FT" | "WW" | "BS"
 
 export type Rarity = "industrial" | "milspec" | "restricted" | "classified" | "covert" | "contraband"
@@ -427,7 +429,7 @@ export const liveSalesPool: { item: string; action: SaleAction; price: string }[
   { item: "USP-S | Kill Confirmed", action: "traded", price: "₺3.606" },
 ]
 
-// Live USD → TRY rate — used at LOAD TIME to convert API prices to TRY
+// Live USD → TRY rate — used at LOAD TIME to convert API prices to TRY.
 // After conversion, prices are stored as TRY. Rate also used for Steam reference.
 let _usdToTry = 45.96
 
@@ -439,13 +441,9 @@ export function getUsdToTry(): number {
   return _usdToTry
 }
 
-/** Format a TRY value for display */
+/** Format a TRY amount in the visitor's selected display currency. */
 export function formatPrice(tryValue: number) {
-  return new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency: "TRY",
-    maximumFractionDigits: 0,
-  }).format(Math.round(tryValue))
+  return formatTryAmount(tryValue)
 }
 
 /** Raw USD price for Steam reference display */

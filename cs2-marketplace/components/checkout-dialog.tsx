@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useMarket } from "@/components/market-provider"
+import { useCurrency } from "@/lib/currency"
+import { formatTryAmount } from "@/lib/display-fx"
 import { useI18n } from "@/lib/i18n"
 import { formatPrice } from "@/lib/skins"
 import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
@@ -29,6 +31,7 @@ export function CheckoutDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useI18n()
+  const { code } = useCurrency()
   const {
     cart,
     cartTotal,
@@ -109,6 +112,11 @@ export function CheckoutDialog({
               <span className="text-muted-foreground">{t("cart.wallet")}</span>
               <span className="font-semibold text-foreground">{formatPrice(wallet)}</span>
             </div>
+            {code !== "TRY" && (
+              <p className="mt-2 text-[11px] text-muted-foreground">
+                {t("checkout.chargedTry", { amount: formatTryAmount(cartTotal, "TRY") })}
+              </p>
+            )}
           </div>
 
           <div className="space-y-2">
