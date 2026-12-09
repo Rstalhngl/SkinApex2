@@ -64,7 +64,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "listing_banned" }, { status: 403 })
     }
 
-    const ownership = await verifyAssetOwnership(session.steamId, item.assetId)
+    const ownership = await verifyAssetOwnership(session.steamId, item.assetId, {
+      skipCache: true,
+    })
     if (!ownership.ok) {
       const error =
         ownership.error === "private" ? "inventory_private"

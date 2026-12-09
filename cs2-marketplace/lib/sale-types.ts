@@ -36,6 +36,8 @@ export interface Sale {
   tradeOfferError?: string
   tradeOfferUpdatedAt?: number
   deliveredAt?: number
+  /** Set when seller balance is credited (idempotent payout). */
+  sellerPayoutAt?: number
   confirmedAt?: number
   disputedAt?: number
   resolution?: SaleResolution

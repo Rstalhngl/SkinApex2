@@ -1,4 +1,19 @@
+import type { Listing } from "@/lib/listing-types"
+import { listingToSkin } from "@/lib/listing-to-skin"
 import type { Skin } from "@/lib/skins"
+
+export function cartFromListingIds(ids: string[], listings: Listing[]): Skin[] {
+  if (ids.length === 0) return []
+  const active = new Map(
+    listings.filter((l) => l.status === "active").map((l) => [l.id, l] as const),
+  )
+  const cart: Skin[] = []
+  for (const id of ids) {
+    const listing = active.get(id)
+    if (listing) cart.push(listingToSkin(listing))
+  }
+  return cart
+}
 
 export function cartListingIds(cart: Skin[]): string[] {
   return cart.map((skin) => skin.listingId).filter((id): id is string => !!id)

@@ -7,10 +7,7 @@ import type { Skin } from "@/lib/skins"
 import { formatPrice, isOwnListing, setUsdToTry, skins as demoSkins } from "@/lib/skins"
 import { loadCS2Items, setVolumeMap, setPriceMap } from "@/lib/cs2-api"
 import { pushActivity } from "@/lib/activity-feed"
-import {
-  purchaseBatch,
-  syncListings,
-} from "@/lib/listings"
+import { getActiveListings, purchaseBatch, syncListings } from "@/lib/listings"
 import { LIVE_SYNC_MS, WS_FALLBACK_SYNC_MS } from "@/lib/live-sync"
 import {
   connectWs,
@@ -35,7 +32,12 @@ import { apiFetch } from "@/lib/api-client"
 import { checkoutErrorMessage } from "@/lib/checkout-errors"
 import { useI18n } from "@/lib/i18n"
 import { readBalanceHidden, writeBalanceHidden } from "@/lib/wallet-visibility"
-import { cartListingIds, mergeCartSkin, removeCartListing } from "@/lib/cart-resolver"
+import {
+  cartFromListingIds,
+  cartListingIds,
+  mergeCartSkin,
+  removeCartListing,
+} from "@/lib/cart-resolver"
 import { clearCartStorage, loadCartFromStorage, saveCartToStorage } from "@/lib/cart-storage"
 
 export interface SteamProfile {
@@ -160,7 +162,21 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
       if (d.tradeUrl) setTradeUrlState(d.tradeUrl)
       setProfileComplete(Boolean(userRes.profileComplete))
       setUserProfile({ firstName: d.firstName, lastName: d.lastName, email: d.email })
-      if (steamId) restoreCartForUser(steamId)
+      if (steamId) {
+        const local = loadCartFromStorage(steamId)
+        const serverIds = d.cartListingIds ?? []
+        if (local.length > 0) {
+          restoreCartForUser(steamId)
+        } else if (serverIds.length > 0) {
+          await syncListings()
+          const fromServer = cartFromListingIds(serverIds, getActiveListings())
+          if (fromServer.length > 0) {
+            cartRef.current = fromServer
+            setCart(fromServer)
+            saveCartToStorage(steamId, fromServer)
+          }
+        }
+      }
     }
     setWallet(walletData?.balance ?? 0)
     setWithdrawableBalance(walletData?.withdrawableBalance ?? 0)

@@ -5,7 +5,7 @@ import { DELIVERY_MS } from "@/lib/sale-types"
 import { withStoreLock } from "@/lib/data-lock"
 import { rejectPendingOffersForListing } from "@/lib/offer-cleanup"
 import { readListingsStore, writeListingsStore } from "@/lib/listings-store"
-import { readSalesStore, writeSalesStore } from "@/lib/sales-store"
+import { patchSale, readSalesStore, writeSalesStore } from "@/lib/sales-store"
 import { debitForPurchase, creditWallet, getWalletBalance, type WalletTxType } from "@/lib/wallet-store"
 import { addUserNotification } from "@/lib/notifications-store"
 import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
@@ -543,12 +543,31 @@ export async function refundExpiredSale(sale: Sale): Promise<void> {
 }
 
 export async function payoutDeliveredSale(sale: Sale): Promise<void> {
-  await creditWallet(sale.sellerId, sale.netToSeller, "sale_payout", sale.id, sale.itemName)
-  publishUserChannel("wallet", sale.sellerId)
-  await addUserNotification(
-    sale.sellerId,
-    "item_sold",
-    `Satış tamamlandı, bakiyenize eklendi: ${sale.itemName} — ${sale.netToSeller} TL`,
-    { saleId: sale.id },
-  )
+  await withStoreLock("sale-payout", async () => {
+    const store = await readSalesStore()
+    const idx = store.sales.findIndex((s) => s.id === sale.id)
+    if (idx === -1) return
+    const current = store.sales[idx]
+    if (current.sellerPayoutAt) return
+
+    const credit = await creditWallet(
+      current.sellerId,
+      current.netToSeller,
+      "sale_payout",
+      current.id,
+      current.itemName,
+    )
+    if (!credit.ok) return
+
+    const paid: Sale = { ...current, sellerPayoutAt: Date.now() }
+    await patchSale(paid)
+
+    publishUserChannel("wallet", current.sellerId)
+    await addUserNotification(
+      current.sellerId,
+      "item_sold",
+      `Satış tamamlandı, bakiyenize eklendi: ${current.itemName} — ${current.netToSeller} TL`,
+      { saleId: current.id },
+    )
+  })
 }

@@ -45,8 +45,15 @@ import { cn } from "@/lib/utils"
 import type { InventoryItem } from "@/lib/inventory-types"
 
 type ApiResponse =
-  | { items: InventoryItem[]; total: number; error?: undefined; listingsClosed?: number }
-  | { items: []; error: string; listingsClosed?: number }
+  | {
+      items: InventoryItem[]
+      total: number
+      error?: undefined
+      listingsClosed?: number
+      stale?: boolean
+      cached?: boolean
+    }
+  | { items: []; error: string; listingsClosed?: number; stale?: boolean; cached?: boolean }
 
 const COMMISSION = 0.07
 const STEAM_IMG_BASE = "https://community.akamai.steamstatic.com/economy/image/"
@@ -90,6 +97,7 @@ function ListingDialog({
   onClose,
   onConfirm,
 }: ListingDialogProps) {
+  const { t } = useI18n()
   const [price, setPrice] = useState<string>("")
   const [saving, setSaving] = useState(false)
 
@@ -133,10 +141,10 @@ function ListingDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Tag className="h-5 w-5 text-primary" />
-            İlanı Yayınla
+            {t("sell.title")}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {item.name ?? "Ürün"} için satış fiyatını belirleyin
+            {t("sell.dialogDesc", { item: item.name ?? "" })}
           </DialogDescription>
         </DialogHeader>
 
@@ -177,7 +185,7 @@ function ListingDialog({
         {/* Price input */}
         <div className="space-y-1.5">
           <Label className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-            Satış Fiyatı (TL)
+            {t("sell.price")}
           </Label>
           <div className="relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
@@ -196,7 +204,7 @@ function ListingDialog({
           </div>
           {refPrice != null && (
             <p className="text-[10px] text-muted-foreground">
-              Piyasa referansı: {formatTry(refPrice)}
+              {t("sell.marketRef")} {formatTry(refPrice)}
             </p>
           )}
         </div>
@@ -205,15 +213,15 @@ function ListingDialog({
         {isValid && (
           <div className="space-y-1.5 rounded-lg border border-border bg-input p-3 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Satış Fiyatı</span>
+              <span className="text-muted-foreground">{t("sell.breakdownPrice")}</span>
               <span className="font-semibold text-foreground">{formatTry(priceNum)}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Platform Komisyonu (%7)</span>
+              <span className="text-muted-foreground">{t("sell.commissionLabel")}</span>
               <span className="font-semibold text-destructive">− {formatTry(commission)}</span>
             </div>
             <div className="flex items-center justify-between border-t border-border pt-1.5">
-              <span className="font-bold text-foreground">Elinize Geçecek</span>
+              <span className="font-bold text-foreground">{t("sell.netProceeds")}</span>
               <span className="text-base font-bold text-success">{formatTry(netToSeller)}</span>
             </div>
           </div>
@@ -221,7 +229,7 @@ function ListingDialog({
 
         <DialogFooter className="gap-2">
           <Button variant="outline" className="border-border" onClick={onClose}>
-            İptal
+            {t("order.cancel")}
           </Button>
           <Button
             disabled={!isValid || saving}
@@ -229,7 +237,7 @@ function ListingDialog({
             className="bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
           >
             <Tag className="mr-2 h-4 w-4" />
-            Yayınla
+            {t("sell.list")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -30,7 +30,6 @@ function isRateLimited(ip: string): boolean {
 function isExemptPath(pathname: string): boolean {
   if (pathname.startsWith("/api/auth/")) return true
   if (pathname.startsWith("/api/internal/")) return true
-  if (pathname === "/api/inventory") return true
   return false
 }
 

@@ -17,6 +17,8 @@ export async function requireSession(): Promise<SessionPayload | NextResponse> {
   return session
 }
 
-export function isSession(res: SessionPayload | NextResponse): res is SessionPayload {
-  return !(res instanceof NextResponse)
+export function isSession(
+  res: SessionPayload | NextResponse | null | undefined,
+): res is SessionPayload {
+  return res != null && !(res instanceof NextResponse)
 }

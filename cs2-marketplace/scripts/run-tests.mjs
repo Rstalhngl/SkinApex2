@@ -69,17 +69,19 @@ test("admin email subjects avoid generic fallback for known alerts", async () =>
   assert.doesNotMatch(withdraw, /SkinApex admin uyarısı/)
 })
 
-test("cart uses local storage and never reloads from server listing sync", () => {
+test("cart prefers local storage and restores server ids when local is empty", () => {
   const storageSrc = readFileSync(join(root, "lib/cart-storage.ts"), "utf8")
   const resolverSrc = readFileSync(join(root, "lib/cart-resolver.ts"), "utf8")
   const providerSrc = readFileSync(join(root, "components/market-provider.tsx"), "utf8")
   assert.match(storageSrc, /loadCartFromStorage/)
   assert.match(storageSrc, /saveCartToStorage/)
   assert.match(resolverSrc, /mergeCartSkin/)
+  assert.match(resolverSrc, /cartFromListingIds/)
   assert.match(providerSrc, /restoreCartForUser/)
   assert.match(providerSrc, /replaceCart/)
+  assert.match(providerSrc, /local\.length > 0/)
+  assert.match(providerSrc, /cartFromListingIds\(serverIds/)
   assert.doesNotMatch(providerSrc, /hydrateCart/)
   assert.doesNotMatch(providerSrc, /syncCartPrices/)
   assert.doesNotMatch(providerSrc, /cartListingIdsRef/)
-  assert.doesNotMatch(providerSrc, /d\.cartListingIds/)
 })
