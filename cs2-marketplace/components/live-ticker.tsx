@@ -41,7 +41,7 @@ function toTickerItem(
   }
 }
 
-export function LiveTicker() {
+export function LiveTicker({ alignWithListings = false }: { alignWithListings?: boolean }) {
   const { t } = useI18n()
   const [display, setDisplay] = useState<TickerItem | null>(null)
   const [entered, setEntered] = useState(false)
@@ -145,7 +145,11 @@ export function LiveTicker() {
   }, [enqueue, markSeen, t])
 
   return (
-    <div className="relative flex min-h-[36px] items-center gap-4 overflow-hidden border-b border-border bg-[#030712] px-4 py-2 md:px-[4%]">
+    <div className="overflow-hidden border-b border-[#232839] bg-[#0B0D14]">
+      <div className={cn(
+        "relative mx-auto flex min-h-[36px] w-full max-w-[1296px] items-center gap-4 px-6 py-2",
+        alignWithListings && "md:pl-[calc(1.5rem+260px+1.5rem)]",
+      )}>
       <div className="flex shrink-0 items-center gap-1.5 rounded bg-success/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-success">
         <span className="relative flex h-1.5 w-1.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
@@ -174,6 +178,7 @@ export function LiveTicker() {
             </span>
           </div>
         )}
+      </div>
       </div>
     </div>
   )

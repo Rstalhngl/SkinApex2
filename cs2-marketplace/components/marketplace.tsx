@@ -222,7 +222,7 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
   return (
     <div className="min-h-screen bg-[#0B0D14] pb-16">
       <div className="relative z-10">
-      <LiveTicker />
+      <LiveTicker alignWithListings={view === "market"} />
       <div ref={stickyRef} className="sticky top-0 z-50">
         <SiteHeader
           onResetFilters={() => {
@@ -389,7 +389,7 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
 
           {!activeFilters && !myListingsOnly && listings.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              {t("results.count", { n: visible.length })} {t("items.total")}
+              {t(visible.length === 1 ? "results.count_one" : "results.count", { n: visible.length })}
             </p>
           )}
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { RotateCcw, Search } from "lucide-react"
+import { RotateCcw } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
@@ -53,14 +53,12 @@ const PRICE_PRESETS: { min: number; max: number }[] = [
 
 export function FilterSidebar({
   filters,
-  search,
-  onSearch,
   onChange,
   onReset,
 }: {
   filters: Filters
-  search: string
-  onSearch: (value: string) => void
+  search?: string
+  onSearch?: (value: string) => void
   onChange: (filters: Filters) => void
   onReset?: () => void
 }) {
@@ -75,17 +73,6 @@ export function FilterSidebar({
 
   return (
     <div className="space-y-5">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          placeholder={t("filter.search")}
-          aria-label={t("filter.search")}
-          className="h-10 border-border bg-input pl-9 text-sm text-foreground"
-        />
-      </div>
-
       <div className="space-y-3">
         <Label className="text-xs font-semibold text-foreground">{t("filter.priceRange")}</Label>
         <Slider
@@ -94,6 +81,7 @@ export function FilterSidebar({
           step={500}
           value={[filters.priceMin, Math.min(filters.priceMax, PRICE_FILTER_MAX)]}
           onValueChange={([min, max]) => set({ priceMin: min, priceMax: max })}
+          className="[&_[data-slot=slider-range]]:bg-[#C6F432] [&_[data-slot=slider-thumb]]:border-[#C6F432]"
         />
         <div className="grid grid-cols-2 gap-2">
           <PriceField
@@ -129,8 +117,8 @@ export function FilterSidebar({
                 className={cn(
                   "rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
                   active
-                    ? "border-primary bg-primary/15 text-primary"
-                    : "border-border bg-input text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                    ? "border-[#C6F432] bg-[#C6F432]/15 text-[#C6F432]"
+                    : "border-border bg-input text-[#B4BAD0] hover:border-[#C6F432]/40 hover:text-[#EEF0F7]",
                 )}
               >
                 {presetLabel(preset.min, preset.max)}
@@ -188,10 +176,10 @@ export function FilterSidebar({
                 onClick={() => set({ rarity: active ? null : r.key })}
                 aria-pressed={active}
                 className={cn(
-                  "flex items-center gap-2 rounded-md border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors",
+                  "flex min-h-8 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-[13px] font-semibold transition-colors",
                   active
-                    ? "border-white/30 bg-white/10 text-white"
-                    : "border-transparent text-muted-foreground hover:bg-white/5 hover:text-foreground",
+                    ? "border-[#C6F432]/50 bg-[#C6F432]/10 text-[#B4BAD0]"
+                    : "border-transparent text-[#B4BAD0] hover:bg-white/5",
                 )}
               >
                 <span
@@ -210,7 +198,7 @@ export function FilterSidebar({
       {onReset && (
         <button
           onClick={onReset}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 py-1.5 text-[11px] font-semibold text-destructive transition-colors hover:bg-destructive/20"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#232839] text-sm font-semibold text-[#EEF0F7]"
         >
           <RotateCcw className="h-3 w-3" />
           {t("filter.reset")}
@@ -235,7 +223,7 @@ function PriceField({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[10px] text-muted-foreground">{label}</span>
+      <span className="mb-1 block text-[13px] text-[#B4BAD0]">{label}</span>
       <Input
         type="number"
         min={0}

@@ -136,10 +136,10 @@ export function FloatRangeFilter({
                 else setRange(band.min, band.key === "BS" ? FLOAT_MAX : band.max)
               }}
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[10px] font-bold transition-colors",
+                "rounded-full border px-2.5 py-1 text-[13px] font-bold transition-colors",
                 active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-input text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                  ? "border-[#C6F432] bg-[#C6F432]/15 text-[#C6F432]"
+                  : "border-border bg-input text-[#B4BAD0] hover:border-[#C6F432]/50",
               )}
             >
               {band.key}
@@ -173,7 +173,7 @@ function InputBox({
 }) {
   return (
     <div className="flex-1">
-      <span className="mb-0.5 block text-[9px] text-muted-foreground">{label}</span>
+      <span className="mb-0.5 block text-[13px] text-[#B4BAD0]">{label}</span>
       <input
         type="number"
         min={0}

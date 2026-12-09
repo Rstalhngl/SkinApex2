@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { ExternalLink, Handshake, Heart, Tag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useMarket } from "@/components/market-provider"
@@ -45,7 +46,7 @@ export function SkinCard({
               : "bg-success/15 text-success",
           )}
         >
-          {skin.discount < 0 ? `+${Math.abs(skin.discount)}%` : `-${skin.discount}%`}
+          {skin.discount < 0 ? `+${Math.abs(skin.discount)}%` : `-${skin.discount}%`} {t("card.vsMarket")}
         </span>
       )}
 
@@ -82,13 +83,13 @@ export function SkinCard({
 
       {/* Float bar */}
       {skin.hasFloat !== false && (
-        <div className="mb-3">
+        <div className="mb-1.5">
           <FloatWearMarker float={skin.float} showValue valueLabel={t("card.float")} />
         </div>
       )}
 
-      {/* Stickers */}
-      <div className="mb-3 flex min-h-5 gap-1">
+      {skin.stickers.length > 0 && (
+      <div className="mb-1.5 flex gap-1">
         {skin.stickers.map((sticker, i) => (
           <span
             key={i}
@@ -106,10 +107,11 @@ export function SkinCard({
           </span>
         ))}
       </div>
+      )}
 
-      {/* Info footer */}
-      <div className="mt-auto">
-        <div className="mb-1 flex min-h-[15px] gap-1">
+      <div>
+        {(skin.isST || skin.isSV) && (
+        <div className="mb-1 flex gap-1">
           {skin.isST && (
             <span className="rounded border border-stattrak/30 bg-stattrak/15 px-1 py-px text-[9px] font-extrabold text-stattrak">
               StatTrak™
@@ -121,6 +123,7 @@ export function SkinCard({
             </span>
           )}
         </div>
+        )}
         <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
           <span className="truncate">{skin.type}</span>
           <div className="flex items-center gap-1">
@@ -144,15 +147,18 @@ export function SkinCard({
               <span className="block truncate text-[11px] text-muted-foreground">{skin.sellerName}</span>
             )}
           </div>
-          <span className="shrink-0 text-sm font-semibold text-success">{formatPrice(skin.price)}</span>
+          <span className="shrink-0 text-sm font-semibold text-[#C6F432]">{formatPrice(skin.price)}</span>
         </div>
       </div>
 
-      <div className="mt-3 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
+      <div className="mt-auto flex flex-col gap-1.5 pt-3" onClick={(e) => e.stopPropagation()}>
         {isMyListing ? (
-          <div className="flex min-h-11 w-full items-center justify-center rounded-[12px] border border-[#232839] bg-[#1A1F33] text-sm font-semibold text-[#C6F432]">
+          <Link
+            href="/sell#active-listings"
+            className="flex min-h-11 w-full items-center justify-center rounded-[12px] border border-[#232839] bg-[#1A1F33] text-sm font-semibold text-[#C6F432]"
+          >
             {t("sell.yourListing")}
-          </div>
+          </Link>
         ) : isOwned ? (
           <Button
             onClick={() => onSell?.(skin)}

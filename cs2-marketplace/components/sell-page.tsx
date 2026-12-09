@@ -75,6 +75,11 @@ export function SellPage() {
   }, [steamProfile?.steamId])
 
   useEffect(() => {
+    if (window.location.hash !== "#active-listings") return
+    document.getElementById("active-listings")?.scrollIntoView({ behavior: "smooth" })
+  }, [])
+
+  useEffect(() => {
     const mine = () => getActiveListings().filter((listing) => listing.sellerId === steamProfile?.steamId)
     setListings(mine())
     void syncListings()
