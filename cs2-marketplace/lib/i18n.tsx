@@ -286,6 +286,14 @@ const en: Dict = {
   "support.hours": "Average response time: under 10 minutes.",
   "support.steamGroup": "Join our Steam Group",
 
+  // Footer legal links
+  "footer.terms": "Terms of Use",
+  "footer.p2pSeller": "P2P Seller Agreement",
+  "footer.privacy": "Privacy Policy",
+  "footer.preInfo": "Pre-Contract Information",
+  "footer.distanceSales": "Distance Sales (MSS)",
+  "footer.cookies": "Cookie Policy",
+
   // Marketplace items
   "items.loading": "Loading all CS2 items...",
   "items.total": "items in marketplace",
@@ -747,6 +755,14 @@ const tr: Dict = {
   "support.desc": "7/24 yardıma hazırız.",
   "support.hours": "Ortalama yanıt süresi: 10 dakikanın altında.",
   "support.steamGroup": "Steam Grubunuza Katılın",
+
+  // Footer legal links
+  "footer.terms": "Kullanım Koşulları",
+  "footer.p2pSeller": "P2P Satıcı Sözleşmesi",
+  "footer.privacy": "KVKK / Gizlilik",
+  "footer.preInfo": "Ön Bilgilendirme",
+  "footer.distanceSales": "Mesafeli Satış (MSS)",
+  "footer.cookies": "Çerez Politikası",
 
   // Marketplace items
   "items.loading": "Tüm CS2 itemları yükleniyor...",
