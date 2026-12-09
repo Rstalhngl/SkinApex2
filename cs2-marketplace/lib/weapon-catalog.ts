@@ -1,8 +1,8 @@
 import { getMarketFloorPriceTry } from "@/lib/cs2-api"
-import type { CatalogSkin } from "@/lib/skin-order"
+import { skinMarketNames, type CatalogSkin } from "@/lib/skin-order"
 
 export type { CatalogSkin } from "@/lib/skin-order"
-export { compareSkinPrice, phaseRank, skinLabel } from "@/lib/skin-order"
+export { compareSkinPrice, phaseRank, skinLabel, skinMarketNames } from "@/lib/skin-order"
 
 export type WeaponCatalogEntry = {
   base: string | null
@@ -22,14 +22,7 @@ export function loadWeaponCatalog(): Promise<Record<string, WeaponCatalogEntry>>
 }
 
 export function skinFloorPrice(weapon: string, skin: CatalogSkin): number | null {
-  const names = skin.phase
-    ? [
-        `${weapon} | ${skin.pattern} ${skin.phase}`,
-        `${weapon} | ${skin.pattern} (${skin.phase})`,
-        `${weapon} | ${skin.pattern}`,
-      ]
-    : [`${weapon} | ${skin.pattern}`]
-  for (const name of names) {
+  for (const name of skinMarketNames(weapon, skin)) {
     const price = getMarketFloorPriceTry(name)
     if (price != null) return price
   }

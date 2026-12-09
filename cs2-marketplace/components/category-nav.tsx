@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
-import { getMarketFloorPriceTry } from "@/lib/cs2-api"
-import { CATEGORIES, WEAPONS_BY_CATEGORY, formatPrice, type CategoryKey } from "@/lib/skins"
+import { useCurrency } from "@/lib/currency"
+import { formatCompactPrice } from "@/lib/display-fx"
+import { CATEGORIES, WEAPONS_BY_CATEGORY, type CategoryKey } from "@/lib/skins"
 import { WEAPON_COVERS } from "@/lib/weapon-covers"
 import {
   compareSkinPrice,
@@ -144,14 +145,15 @@ function WeaponPanel({
   onSkin: (weapon: string, skin: string) => void
 }) {
   const { t } = useI18n()
+  useCurrency()
   const { priceRevision } = useMarket()
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const typesRef = useRef<HTMLDivElement>(null)
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)
   const [catalog, setCatalog] = useState<Record<string, WeaponCatalogEntry> | null>(null)
 
   const weapons = [...WEAPONS_BY_CATEGORY[categoryKey]].sort((a, b) => a.localeCompare(b, "en"))
-  const cards = weapons.filter((name) => WEAPON_COVERS[name])
   const weaponEntry = selectedWeapon ? catalog?.[selectedWeapon] : undefined
 
   useEffect(() => {
@@ -179,8 +181,21 @@ function WeaponPanel({
   }, [selectedWeapon, weaponEntry, priceRevision])
 
   const silhouette =
-    (selectedWeapon && (weaponEntry?.base || weaponEntry?.skins[0]?.image)) || CATEGORY_ICON[categoryKey]
+    (selectedWeapon && (weaponEntry?.base || weaponEntry?.skins[0]?.image || WEAPON_COVERS[selectedWeapon]?.image)) ||
+    CATEGORY_ICON[categoryKey]
   const viewTitle = selectedWeapon ? shortWeaponName(selectedWeapon) : label
+
+  const typeImage = (name: string) =>
+    catalog?.[name]?.base || WEAPON_COVERS[name]?.image || CATEGORY_ICON[categoryKey]
+
+  useEffect(() => {
+    const row = typesRef.current
+    if (!row) return
+    const chip = row.querySelector<HTMLElement>("[data-type-selected]")
+    if (!chip) return
+    const left = chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2
+    row.scrollTo({ left: Math.max(0, left), behavior: "smooth" })
+  }, [selectedWeapon, categoryKey])
 
   useEffect(() => {
     const el = scrollerRef.current
@@ -211,11 +226,13 @@ function WeaponPanel({
     >
       {weapons.length > 0 && (
         <div
+          ref={typesRef}
           data-weapon-types
           className="flex gap-2 overflow-x-auto border-b border-white/10 px-4 py-3 [scrollbar-width:none] md:px-[4%] [&::-webkit-scrollbar]:hidden"
         >
           <button
             type="button"
+            data-type-selected={selectedWeapon == null ? "true" : undefined}
             onClick={onAll}
             className={typeChipClass(selectedWeapon == null)}
           >
@@ -225,6 +242,7 @@ function WeaponPanel({
             <button
               key={name}
               type="button"
+              data-type-selected={selectedWeapon === name ? "true" : undefined}
               onClick={() => onWeapon(name)}
               className={typeChipClass(selectedWeapon === name)}
             >
@@ -236,13 +254,13 @@ function WeaponPanel({
       <div className="relative">
         <div
           ref={scrollerRef}
-          className="flex gap-3 overflow-x-auto px-4 py-4 [scrollbar-width:none] md:px-[4%] [&::-webkit-scrollbar]:hidden"
+          className="flex gap-4 overflow-x-auto py-4 pl-4 pr-24 [scrollbar-width:none] md:pl-[4%] md:pr-28 [&::-webkit-scrollbar]:hidden"
         >
           <button
             type="button"
             data-view-all
             onClick={selectedWeapon ? () => onWeapon(selectedWeapon) : onAll}
-            className="relative h-[188px] w-[148px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
+            className="relative h-[214px] w-[156px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
           >
             <span className="absolute left-3 top-3 z-10">
               <span className="block text-sm font-semibold text-white">{viewTitle}</span>
@@ -264,75 +282,62 @@ function WeaponPanel({
                     key={name}
                     type="button"
                     onClick={() => onSkin(selectedWeapon, name)}
-                    className="group relative h-[188px] w-[168px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
+                    title={name}
+                    className="group relative h-[214px] w-[210px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={skin.image}
                       alt=""
                       referrerPolicy="no-referrer"
-                      className="absolute inset-x-2 top-2 h-[118px] w-[calc(100%-1rem)] object-contain transition-transform duration-200 group-hover:scale-105"
+                      className="absolute inset-x-3 top-3 h-[108px] w-[calc(100%-1.5rem)] object-contain transition-transform duration-200 group-hover:scale-105"
                     />
                     <span
-                      className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-10"
+                      className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-8"
                       style={{ background: `linear-gradient(to top, ${skin.color}99 0%, ${skin.color}22 42%, transparent 100%)` }}
                     >
-                      <span className="block truncate text-sm font-semibold text-white">{name}</span>
+                      <span className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-white">{name}</span>
                       {price != null && (
-                        <span className="block truncate text-[11px] text-white/65">
-                          {t("nav.fromPrice", { price: formatPrice(price) })}
+                        <span className="mt-1 block text-[11px] leading-4 text-white/70">
+                          {t("nav.fromPrice", { price: formatCompactPrice(price) })}
                         </span>
                       )}
                     </span>
                   </button>
                 )
               })
-            : cards.map((name) => {
-            const cover = WEAPON_COVERS[name]
-            const hash = `${name} | ${cover.skin}`
-            const floor = priceRevision >= 0 ? getMarketFloorPriceTry(hash) : null
-            const selected = selectedWeapon === name
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => onWeapon(name)}
+            : weapons.map((name) => (
+            <button
+              key={name}
+              type="button"
+              data-type-card="silhouette"
+              onClick={() => onWeapon(name)}
+              className="group relative h-[214px] w-[168px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={typeImage(name)}
+                alt=""
+                referrerPolicy="no-referrer"
                 className={cn(
-                  "group relative h-[188px] w-[168px] shrink-0 overflow-hidden rounded-xl border bg-[#12161e] text-left",
-                  selected ? "border-[#3ddc84]" : "border-white/10",
+                  "absolute inset-x-4 bottom-14 top-4 h-auto w-[calc(100%-2rem)] transition-transform duration-200 group-hover:scale-105",
+                  SILHOUETTE,
                 )}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={cover.image}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-x-2 top-2 h-[118px] w-[calc(100%-1rem)] object-contain transition-transform duration-200 group-hover:scale-105"
-                />
-                <span
-                  className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-10"
-                  style={{ background: `linear-gradient(to top, ${cover.color}99 0%, ${cover.color}22 42%, transparent 100%)` }}
-                >
-                  <span className="block truncate text-sm font-semibold text-white">{name}</span>
-                  <span className="block truncate text-xs text-white/85">{cover.skin}</span>
-                  {floor != null && (
-                    <span className="block truncate text-[11px] text-white/65">
-                      {t("nav.fromPrice", { price: formatPrice(floor) })}
-                    </span>
-                  )}
-                </span>
-              </button>
-            )
-          })}
+              />
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0c1018] via-[#0c1018]/80 to-transparent px-3 pb-3 pt-8">
+                <span className="line-clamp-2 text-sm font-semibold leading-5 text-white">{shortWeaponName(name)}</span>
+              </span>
+            </button>
+          ))}
         </div>
         {canPrev && (
           <>
-            <span className="pointer-events-none absolute left-0 top-0 h-full w-16 bg-gradient-to-r from-[#0c1018] to-transparent" />
+            <span className="pointer-events-none absolute left-0 top-0 z-[1] h-full w-36 bg-[linear-gradient(to_right,#0c1018_0%,#0c1018_62%,transparent_100%)]" />
             <button
               type="button"
               aria-label={t("nav.prev")}
               onClick={() => scrollBy(-1)}
-              className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/70 text-white"
+              className="absolute left-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#0c1018] text-white"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -340,12 +345,12 @@ function WeaponPanel({
         )}
         {canNext && (
           <>
-            <span className="pointer-events-none absolute right-0 top-0 h-full w-16 bg-gradient-to-l from-[#0c1018] to-transparent" />
+            <span className="pointer-events-none absolute right-0 top-0 z-[1] h-full w-36 bg-[linear-gradient(to_left,#0c1018_0%,#0c1018_62%,transparent_100%)]" />
             <button
               type="button"
               aria-label={t("nav.next")}
               onClick={() => scrollBy(1)}
-              className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/70 text-white"
+              className="absolute right-3 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-[#0c1018] text-white"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

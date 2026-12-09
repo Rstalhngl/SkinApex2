@@ -9,6 +9,12 @@ export function skinLabel(skin: Pick<CatalogSkin, "pattern" | "phase">): string 
   return skin.phase ? `${skin.pattern} (${skin.phase})` : skin.pattern
 }
 
+/** Market names that belong to this finish. A phase does not inherit the plain pattern price. */
+export function skinMarketNames(weapon: string, skin: Pick<CatalogSkin, "pattern" | "phase">): string[] {
+  if (!skin.phase) return [`${weapon} | ${skin.pattern}`]
+  return [`${weapon} | ${skin.pattern} ${skin.phase}`, `${weapon} | ${skin.pattern} (${skin.phase})`]
+}
+
 const PHASE_PRESTIGE = [
   "Black Pearl",
   "Ruby",

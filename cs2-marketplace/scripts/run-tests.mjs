@@ -132,10 +132,23 @@ test("weapon skins sort from most expensive to cheapest", async () => {
   assert.equal(catalog.compareSkinPrice(null, 10), 1)
   assert.equal(catalog.compareSkinPrice(10, null), -1)
   assert.equal(catalog.skinLabel({ pattern: "Doppler", phase: "Ruby", image: "", color: "" }), "Doppler (Ruby)")
+  assert.deepEqual(catalog.skinMarketNames("Bayonet", { pattern: "Doppler", phase: "Ruby" }), [
+    "Bayonet | Doppler Ruby",
+    "Bayonet | Doppler (Ruby)",
+  ])
+  assert.deepEqual(catalog.skinMarketNames("AK-47", { pattern: "Redline" }), ["AK-47 | Redline"])
   assert.ok(catalog.phaseRank("Black Pearl") > catalog.phaseRank("Phase 1"))
   const ui = readFileSync(join(root, "components/category-nav.tsx"), "utf8")
   assert.match(ui, /brightness\(0\)_invert\(1\)/)
   assert.match(ui, /loadWeaponCatalog/)
+  assert.match(ui, /data-type-card="silhouette"/)
+  assert.match(ui, /line-clamp-2/)
+  assert.match(ui, /formatCompactPrice/)
+  assert.match(ui, /data-type-selected/)
+  const fx = await import(pathToFileURL(join(root, "lib/display-fx.ts")).href)
+  assert.equal(fx.formatCompactPrice(21042.39, "TRY"), "₺21.042")
+  fx.setDisplayFx("USD", { TRY: 1, USD: 1 / 46 })
+  assert.equal(fx.formatCompactPrice(21042.39, "USD"), "$457")
 })
 
 test("charm prices use the souvenir market name and kuruş commission", async () => {
