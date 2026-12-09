@@ -16,6 +16,7 @@ import { SellDialog } from "@/components/sell-dialog"
 import { OfferDialog } from "@/components/offer-dialog"
 import { listingToSkin } from "@/lib/listing-to-skin"
 import { categoryOf, type Skin } from "@/lib/skins"
+import { useCurrency } from "@/lib/currency"
 import { useI18n } from "@/lib/i18n"
 import { cancelListing, getActiveListings, subscribeListings, syncListings, type Listing } from "@/lib/listings"
 import { ListingSortControl } from "@/components/listing-sort-control"
@@ -84,6 +85,7 @@ function EmptyMarketplace({
 
 export function Marketplace() {
   const { t } = useI18n()
+  useCurrency()
   const { steamProfile, isLoadingItems, isLoggedIn } = useMarket()
 
   const openListFromEmpty = () => {
@@ -262,8 +264,6 @@ export function Marketplace() {
               <SheetContent
                 side="left"
                 className="border-border bg-card"
-                onPointerDownOutside={(e) => e.preventDefault()}
-                onInteractOutside={(e) => e.preventDefault()}
               >
                 <SheetTitle className="sr-only">{t("filter.title")}</SheetTitle>
                 <SheetDescription className="sr-only">{t("filter.title")}</SheetDescription>

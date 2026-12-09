@@ -53,7 +53,10 @@ export default function RootLayout({
         {process.env.NODE_ENV === 'production' && <AnalyticsLoader />}
         <script dangerouslySetInnerHTML={{ __html: `
   const observer = new MutationObserver(() => {
-    document.body.style.pointerEvents = "auto";
+    const open = document.querySelector('[role="dialog"][data-state="open"]');
+    if (!open && document.body.style.pointerEvents === "none") {
+      document.body.style.pointerEvents = "";
+    }
   });
   observer.observe(document.body, { attributes: true, attributeFilter: ["style"] });
 ` }} />

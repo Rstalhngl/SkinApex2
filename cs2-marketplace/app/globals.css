@@ -161,11 +161,6 @@
   animation-play-state: paused;
 }
 
-/* Radix UI'ın kilitlerini zorla aç */
-body[style*="pointer-events: none"] {
-  pointer-events: auto !important;
-}
-
 [data-radix-scroll-area-viewport] {
   pointer-events: auto !important;
 }
