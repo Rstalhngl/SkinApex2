@@ -1,23 +1,19 @@
 "use client"
 
 import { useRef, useState } from "react"
-import type { ReactNode } from "react"
-import { ChevronLeft, ChevronRight, Clock, Headphones, ShieldCheck, Tag } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useI18n } from "@/lib/i18n"
 import { PLATFORM_COMMISSION } from "@/lib/money"
 import { formatPrice, type Skin } from "@/lib/skins"
 import { WEAPON_COVERS } from "@/lib/weapon-covers"
-import { cn } from "@/lib/utils"
 
-const SLIDE_ART = [
-  ["AWP", "AK-47", "Karambit"],
-  ["M4A4", "Butterfly Knife", "USP-S"],
-  ["AK-47", "Glock-18", "Specialist Gloves"],
-  ["AWP", "Desert Eagle", "Karambit"],
+const SPOTLIGHT = ["M4A4", "AK-47", "AWP", "Butterfly Knife", "USP-S", "Karambit", "Glock-18"] as const
+
+const SLIDES = [
+  { title: "home.heroTitle", body: "home.heroBody" },
+  { title: "home.sellCardTitle", body: "home.sellCardBody" },
+  { title: "home.deliverTitle", body: "home.deliverBody" },
 ] as const
-
-const SPOTLIGHT = ["M4A4", "AK-47", "Specialist Gloves", "AWP", "Butterfly Knife", "USP-S", "Glock-18"] as const
 
 export function HomeScreen({
   listings,
@@ -35,65 +31,74 @@ export function HomeScreen({
   const rowRef = useRef<HTMLDivElement>(null)
   const fee = `${Math.round(PLATFORM_COMMISSION * 100)}%`
   const featured = [...listings].sort((a, b) => b.price - a.price).slice(0, 10)
-  const slides = [
-    { kicker: t("home.kicker"), title: t("home.heroTitle"), body: t("home.heroBody"), cta: t("home.browse"), action: onBrowse },
-    { kicker: t("home.kicker"), title: t("home.slideFeeTitle", { fee }), body: t("home.statFeeHint"), cta: t("home.browse"), action: onBrowse },
-    { kicker: t("home.kicker"), title: t("home.sellCardTitle"), body: t("home.sellCardBody"), cta: t("home.sell"), action: onSell },
-    { kicker: t("home.kicker"), title: t("home.deliverTitle"), body: t("home.deliverBody"), cta: t("home.browse"), action: onBrowse },
-  ]
-  const current = slides[slide]
-
-  const step = (direction: number) => setSlide((value) => (value + direction + slides.length) % slides.length)
-  const scrollRow = (direction: number) => rowRef.current?.scrollBy({ left: direction * 460, behavior: "smooth" })
+  const current = SLIDES[slide]
+  const step = (direction: number) => setSlide((value) => (value + direction + SLIDES.length) % SLIDES.length)
 
   return (
-    <div className="mx-auto flex max-w-[1600px] flex-col gap-8 px-4 py-6 md:px-10">
-      <section className="relative grid min-h-[420px] overflow-hidden rounded-3xl border border-white/10 bg-[#07140f] md:grid-cols-[1fr_1.05fr]">
-        <div className="relative z-10 flex flex-col justify-center px-6 py-10 md:px-12">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#d6ff4a]">{current.kicker}</p>
-          <h1 className="mt-4 max-w-xl text-4xl font-semibold tracking-tight text-white md:text-5xl">{current.title}</h1>
-          <p className="mt-4 max-w-md text-sm leading-6 text-white/75 md:text-base">{current.body}</p>
-          <Button
-            type="button"
-            onClick={current.action}
-            className="mt-7 h-11 w-fit rounded-lg bg-[#3ddc84] px-5 font-semibold text-[#062015] hover:bg-[#34c978]"
-          >
-            {current.cta}
-          </Button>
-          <div className="mt-10 flex items-center gap-3 text-sm text-white/70">
-            <button type="button" aria-label={t("nav.prev")} onClick={() => step(-1)} className="hover:text-white">
+    <div className="mx-auto flex max-w-[1440px] flex-col gap-6 px-4 py-6 text-[#EEF0F7] md:px-8">
+      <section className="grid overflow-hidden rounded-[28px] border border-[#232839] bg-[#12151F] md:grid-cols-[1.05fr_0.95fr]">
+        <div className="flex flex-col justify-center px-6 py-10 md:px-12 md:py-14">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C6F432]">{t("home.kicker")}</p>
+          <h1 className="mt-4 max-w-lg font-display text-4xl font-bold leading-[1.05] tracking-tight text-[#EEF0F7] md:text-6xl">
+            {t(current.title)}
+          </h1>
+          <p className="mt-5 max-w-md text-base leading-7 text-[#9AA1B5]">{t(current.body)}</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={onBrowse}
+              className="inline-flex min-h-11 items-center rounded-[14px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+            >
+              {t("home.browse")}
+            </button>
+            <button
+              type="button"
+              onClick={onSell}
+              className="inline-flex min-h-11 items-center rounded-[14px] border border-[#232839] bg-transparent px-5 text-sm font-semibold text-[#EEF0F7]"
+            >
+              {t("home.sell")}
+            </button>
+          </div>
+          <div className="mt-10 flex items-center gap-2 text-[#9AA1B5]">
+            <button type="button" aria-label={t("nav.prev")} onClick={() => step(-1)} className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] hover:text-[#EEF0F7]">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span>
-              {slide + 1}/{slides.length}
-            </span>
-            <button type="button" aria-label={t("nav.next")} onClick={() => step(1)} className="hover:text-white">
+            <button type="button" aria-label={t("nav.next")} onClick={() => step(1)} className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] hover:text-[#EEF0F7]">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <HeroStage weapons={SLIDE_ART[slide]} onOpen={onBrowse} />
+        <AbstractArt />
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat value={fee} label={t("home.statFeeHint")} icon={<Tag className="h-8 w-8 text-[#7CFFB2]" />} />
-        <Stat value={t("home.statListed", { n: listings.length })} label={t("home.statListedHint")} icon={<ShieldCheck className="h-8 w-8 text-[#8ec5ff]" />} />
-        <Stat value={t("home.statDelivery")} label={t("home.statDeliveryHint")} icon={<Clock className="h-8 w-8 text-[#d6ff4a]" />} />
-        <Stat value={t("home.statLogin")} label={t("home.statLoginHint")} icon={<Headphones className="h-8 w-8 text-[#3ddc84]" />} />
+        <Info value={fee} label={t("home.statFeeHint")} />
+        <Info value={t("home.statDelivery")} label={t("home.statDeliveryHint")} />
+        <Info value={t("home.statLogin")} label={t("home.statLoginHint")} />
+        <Info value={t("home.statRefund")} label={t("home.statRefundHint")} />
       </section>
 
       <section>
         <div className="mb-4 flex items-center justify-between gap-3">
-          <button type="button" onClick={onBrowse} className="flex items-center gap-2 text-lg font-semibold text-foreground hover:text-primary">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#3ddc84]/15 text-xs font-bold text-[#3ddc84]">S</span>
+          <button type="button" onClick={onBrowse} className="inline-flex min-h-11 items-center gap-2 font-display text-lg font-bold text-[#EEF0F7]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#8B7CFF]/20 text-xs text-[#8B7CFF]">CS</span>
             {t("home.marketTitle")}
-            <ChevronRight className="h-4 w-4 text-muted-foreground" />
           </button>
           <div className="flex gap-2">
-            <button type="button" aria-label={t("nav.prev")} onClick={() => scrollRow(-1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground">
+            <button
+              type="button"
+              aria-label={t("nav.prev")}
+              onClick={() => rowRef.current?.scrollBy({ left: -480, behavior: "smooth" })}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] text-[#EEF0F7]"
+            >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <button type="button" aria-label={t("nav.next")} onClick={() => scrollRow(1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground">
+            <button
+              type="button"
+              aria-label={t("nav.next")}
+              onClick={() => rowRef.current?.scrollBy({ left: 480, behavior: "smooth" })}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] text-[#EEF0F7]"
+            >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
@@ -101,162 +106,74 @@ export function HomeScreen({
         <div ref={rowRef} className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {featured.length > 0
             ? featured.map((skin) => (
-                <button
-                  key={skin.listingId ?? skin.id}
-                  type="button"
-                  onClick={() => onOpenListing(skin)}
-                  className="w-[210px] shrink-0 rounded-2xl border border-white/10 bg-[#121820] p-3 text-left"
-                >
-                  <span className="text-[11px] font-semibold text-white/45">{skin.exterior}</span>
+                <article key={skin.listingId ?? skin.id} className="flex w-[220px] shrink-0 flex-col rounded-[20px] border border-[#232839] bg-[#12151F] p-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{skin.exterior}</p>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={skin.img} alt="" className="mx-auto h-28 w-full object-contain" />
-                  <span className="mt-2 block truncate text-xs text-white/55">{skin.type}</span>
-                  <span className="block truncate text-sm font-semibold text-white">{skin.title}</span>
-                  <span className="mt-2 block text-sm font-semibold text-white">{formatPrice(skin.price)}</span>
-                </button>
+                  <img src={skin.img} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
+                  <p className="truncate text-xs text-[#9AA1B5]">{skin.type}</p>
+                  <p className="truncate font-display text-base font-bold text-[#EEF0F7]">{skin.title}</p>
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-[#C6F432]">{formatPrice(skin.price)}</p>
+                    <button
+                      type="button"
+                      onClick={() => onOpenListing(skin)}
+                      className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-4 text-sm font-bold text-[#0B0D14]"
+                    >
+                      {t("home.buy")}
+                    </button>
+                  </div>
+                </article>
               ))
             : SPOTLIGHT.map((weapon) => {
                 const cover = WEAPON_COVERS[weapon]
                 return (
-                  <button
-                    key={weapon}
-                    type="button"
-                    onClick={onBrowse}
-                    className="w-[210px] shrink-0 rounded-2xl border border-white/10 bg-[#121820] p-3 text-left"
-                  >
+                  <article key={weapon} className="flex w-[220px] shrink-0 flex-col rounded-[20px] border border-[#232839] bg-[#12151F] p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">FN</p>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={cover.image} alt="" referrerPolicy="no-referrer" className="mx-auto h-32 w-full object-contain" />
-                    <span className="mt-2 block truncate text-xs text-white/55">{weapon}</span>
-                    <span className="block truncate text-sm font-semibold text-white">{cover.skin}</span>
-                  </button>
+                    <img src={cover.image} alt="" referrerPolicy="no-referrer" className="mx-auto my-2 h-24 w-full object-contain" />
+                    <p className="truncate text-xs text-[#9AA1B5]">{weapon}</p>
+                    <p className="truncate font-display text-base font-bold text-[#EEF0F7]">{cover.skin}</p>
+                    <div className="mt-4 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={onBrowse}
+                        className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-4 text-sm font-bold text-[#0B0D14]"
+                      >
+                        {t("home.buy")}
+                      </button>
+                    </div>
+                  </article>
                 )
               })}
         </div>
       </section>
-
-      <section className="grid gap-3 lg:grid-cols-2">
-        <Promo
-          title={t("home.sellCardTitle")}
-          body={t("home.sellCardBody")}
-          badge={t("home.bestRates")}
-          badgeClass="text-[#3ddc84]"
-          image={WEAPON_COVERS["AK-47"].image}
-          onClick={onSell}
-        />
-        <Promo
-          title={t("home.deliverTitle")}
-          body={t("home.deliverBody")}
-          badge={t("home.fastDelivery")}
-          badgeClass="text-[#f5b942]"
-          image={WEAPON_COVERS["AWP"].image}
-          onClick={onBrowse}
-        />
-      </section>
-
-      <section className="grid gap-8 md:grid-cols-2">
-        <article>
-          <h2 className="text-lg font-semibold text-foreground">{t("home.guideBuyTitle")}</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">{t("home.guideBuyBody")}</p>
-        </article>
-        <article>
-          <h2 className="text-lg font-semibold text-foreground">{t("home.guideSellTitle")}</h2>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">{t("home.guideSellBody")}</p>
-        </article>
-      </section>
-
-      <section className="flex flex-col items-start gap-4 rounded-2xl border border-white/10 bg-[#121820] p-5 sm:flex-row sm:items-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={WEAPON_COVERS["Karambit"].image} alt="" referrerPolicy="no-referrer" className="h-20 w-28 object-contain" />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-semibold text-white">{t("home.bannerTitle")}</h2>
-          <p className="mt-1 text-sm text-white/60">{t("home.bannerBody")}</p>
-        </div>
-        <Button type="button" onClick={onBrowse} className="h-11 bg-[#3ddc84] px-5 font-semibold text-[#062015] hover:bg-[#34c978]">
-          {t("home.browse")}
-        </Button>
-      </section>
     </div>
   )
 }
 
-function HeroStage({ weapons, onOpen }: { weapons: readonly string[]; onOpen: () => void }) {
+function Info({ value, label }: { value: string; label: string }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={weapons.join(", ")}
-      className="relative min-h-[280px] overflow-hidden"
-    >
-      <span className="absolute inset-0 bg-[linear-gradient(118deg,#07140f_0%,#07140f_38%,#0e3a28_38%,#17824d_68%,#3ddc84_100%)]" />
-      <span
-        className="absolute inset-y-0 right-0 w-[70%] opacity-50"
-        style={{ background: "repeating-linear-gradient(118deg, transparent 0 22px, rgba(0,0,0,0.16) 22px 44px)" }}
-      />
-      <Coin className="right-[18%] top-[14%] h-12 w-12" />
-      <Coin className="right-[8%] top-[38%] h-8 w-8 opacity-80" />
-      <Coin className="bottom-[18%] right-[28%] h-10 w-10" />
-      {weapons.map((weapon, index) => {
-        const cover = WEAPON_COVERS[weapon]
-        return (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={weapon}
-            src={cover.image}
-            alt=""
-            referrerPolicy="no-referrer"
-            className={cn(
-              "absolute object-contain drop-shadow-[0_18px_24px_rgba(0,0,0,0.45)]",
-              index === 0 && "left-[8%] top-[18%] h-40 w-56 -rotate-12",
-              index === 1 && "right-[6%] top-[8%] h-36 w-52 rotate-6",
-              index === 2 && "bottom-[8%] right-[18%] h-36 w-48 rotate-[-18deg]",
-            )}
-          />
-        )
-      })}
-    </button>
-  )
-}
-
-function Coin({ className }: { className: string }) {
-  return <span className={cn("absolute rounded-full bg-gradient-to-br from-[#ffe08a] to-[#e0a12a] shadow-lg", className)} />
-}
-
-function Stat({ value, label, icon }: { value: string; label: string; icon: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#121820] px-4 py-4">
-      <div>
-        <p className="text-xl font-semibold text-white">{value}</p>
-        <p className="mt-1 text-xs text-white/55">{label}</p>
-      </div>
-      <span className="shrink-0">{icon}</span>
+    <div className="rounded-[20px] border border-[#232839] bg-[#12151F] px-5 py-5">
+      <p className="font-display text-2xl font-bold text-[#EEF0F7]">{value}</p>
+      <p className="mt-2 max-w-[16rem] text-sm leading-5 text-[#9AA1B5]">{label}</p>
     </div>
   )
 }
 
-function Promo({
-  title,
-  body,
-  badge,
-  badgeClass,
-  image,
-  onClick,
-}: {
-  title: string
-  body: string
-  badge: string
-  badgeClass: string
-  image: string
-  onClick: () => void
-}) {
+function AbstractArt() {
   return (
-    <button type="button" onClick={onClick} className="grid grid-cols-[1fr_150px] items-center gap-3 overflow-hidden rounded-2xl border border-white/10 bg-[#121820] p-5 text-left">
-      <span>
-        <span className="block text-lg font-semibold text-white">{title}</span>
-        <span className="mt-2 block text-sm leading-6 text-white/60">{body}</span>
-        <span className={cn("mt-4 block text-xs font-bold uppercase tracking-wide", badgeClass)}>{badge}</span>
-      </span>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={image} alt="" referrerPolicy="no-referrer" className="h-28 w-full object-contain" />
-    </button>
+    <div className="relative min-h-[280px] overflow-hidden bg-[#0B0D14]" aria-hidden="true">
+      <div className="absolute -right-16 top-8 h-72 w-72 rounded-full bg-[#8B7CFF]/30 blur-3xl" />
+      <div className="absolute bottom-0 left-10 h-48 w-48 rounded-full bg-[#C6F432]/20 blur-3xl" />
+      <svg viewBox="0 0 640 480" className="absolute inset-0 h-full w-full">
+        <rect x="70" y="70" width="220" height="280" rx="36" fill="#12151F" stroke="#232839" />
+        <rect x="300" y="120" width="250" height="220" rx="36" fill="#16182A" stroke="#8B7CFF" strokeOpacity="0.7" />
+        <path d="M120 250c40-90 110-120 170-40" fill="none" stroke="#C6F432" strokeWidth="14" strokeLinecap="round" />
+        <circle cx="390" cy="210" r="46" fill="#8B7CFF" />
+        <circle cx="455" cy="250" r="22" fill="#C6F432" />
+        <path d="M150 330h120" stroke="#9AA1B5" strokeWidth="8" strokeLinecap="round" />
+        <path d="M150 300h80" stroke="#232839" strokeWidth="8" strokeLinecap="round" />
+      </svg>
+    </div>
   )
 }

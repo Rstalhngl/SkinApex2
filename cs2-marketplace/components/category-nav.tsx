@@ -81,9 +81,9 @@ export function CategoryNav({
       <nav
         aria-label={t("nav.categories")}
         data-category-nav
-        className="flex items-center gap-0.5 overflow-x-auto border-b border-border bg-card/85 px-4 py-1 backdrop-blur-md [scrollbar-width:none] md:px-[4%] [&::-webkit-scrollbar]:hidden"
+        className="flex items-center gap-1 overflow-x-auto border-b border-[#232839] bg-[#0B0D14] px-4 [scrollbar-width:none] md:px-8 [&::-webkit-scrollbar]:hidden"
       >
-        <span className="shrink-0 cursor-default rounded-md px-2.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-emerald-600 dark:hover:text-[#3ddc84]">
+        <span className="inline-flex min-h-11 shrink-0 cursor-default items-center rounded-[12px] px-3 text-sm font-medium text-[#9AA1B5]">
           {t("nav.browse")}
         </span>
         {NAV_CATEGORIES.map((key) => {
@@ -96,10 +96,10 @@ export function CategoryNav({
               aria-expanded={openKey === key}
               onClick={() => setOpenKey((current) => (current === key ? null : key))}
               className={cn(
-                "flex shrink-0 items-center gap-1 rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
+                "flex min-h-11 shrink-0 items-center gap-1 rounded-[12px] px-3 text-sm font-medium transition-colors",
                 active
-                  ? "text-emerald-600 dark:text-[#3ddc84]"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "text-[#C6F432]"
+                  : "text-[#9AA1B5] hover:text-[#EEF0F7]",
               )}
             >
               {label}

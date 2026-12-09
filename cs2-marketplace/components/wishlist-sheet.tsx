@@ -36,7 +36,7 @@ export function WishlistSheet() {
       <SheetTrigger asChild>
         <button
           className={cn(
-            "group relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-input transition-colors hover:border-favorite/40",
+            "group relative flex h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] transition-colors",
             wishlist.length > 0 && "border-favorite/40",
           )}
           aria-label={t("header.openWishlist")}

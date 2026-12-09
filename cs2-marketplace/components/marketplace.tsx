@@ -228,11 +228,15 @@ export function Marketplace() {
   }
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-screen bg-[#0B0D14] pb-16">
       <LiveTicker />
       <div ref={stickyRef} className="sticky top-0 z-50">
         <SiteHeader
           onResetFilters={() => { resetFilters(); setMyListingsOnly(false); setScreen("home") }}
+          onMarket={() => setScreen("market")}
+          onSell={() => { setScreen("market"); openListFromEmpty() }}
+          search={screen === "home" ? search : undefined}
+          onSearch={screen === "home" ? (value) => { setSearch(value); setVisibleCount(PAGE_SIZE) } : undefined}
           onShowMyListings={() => {
             if (!steamProfile?.steamId) {
               toast.error(t("offer.loginRequired"))

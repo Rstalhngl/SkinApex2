@@ -69,7 +69,7 @@ export function NotificationsBell() {
         type="button"
         onClick={handleOpen}
         aria-label={t("notif.title")}
-        className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-input text-foreground transition-colors hover:border-primary"
+        className="relative flex h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] text-[#EEF0F7]"
       >
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && (

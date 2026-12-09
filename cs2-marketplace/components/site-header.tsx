@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useTheme } from "next-themes"
 import Link from "next/link"
-import { Banknote, ChevronDown, ExternalLink, Gavel, Globe, Handshake, LogOut, Moon, Package, PackageCheck, Plus, Settings, Sun, User, Wallet } from "lucide-react"
+import { Banknote, ChevronDown, ExternalLink, Gavel, Globe, Handshake, LogOut, Moon, Package, PackageCheck, Plus, Search, Settings, Sun, User, Wallet } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,9 +33,17 @@ import { cn } from "@/lib/utils"
 export function SiteHeader({
   onResetFilters,
   onShowMyListings,
+  onMarket,
+  onSell,
+  search,
+  onSearch,
 }: {
   onResetFilters: () => void
   onShowMyListings: () => void
+  onMarket?: () => void
+  onSell?: () => void
+  search?: string
+  onSearch?: (value: string) => void
 }) {
   const { wallet, isLoggedIn, steamProfile, logout } = useMarket()
   const { lang, setLang, t } = useI18n()
@@ -68,14 +76,14 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="flex items-center justify-between gap-4 border-b border-border bg-card/85 px-4 py-3 backdrop-blur-md md:px-[4%]">
-        <button onClick={onResetFilters} className="group flex items-center gap-3" aria-label={t("header.home")}>
-          <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 to-primary/5 ring-1 ring-inset ring-primary/25 transition-colors group-hover:ring-primary/50">
+      <header className="flex min-h-16 items-center gap-3 border-b border-[#232839] bg-[#0B0D14] px-4 md:px-8">
+        <button onClick={onResetFilters} className="group flex min-h-11 shrink-0 items-center gap-2" aria-label={t("header.home")}>
+          <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-[12px] bg-[#12151F] ring-1 ring-inset ring-[#232839]">
             <svg viewBox="0 0 24 24" className="relative h-7 w-7" fill="none" aria-hidden="true">
               <defs>
                 <linearGradient id="apex-grad" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#7dd3fc" />
-                  <stop offset="1" stopColor="#0ea5e9" />
+                  <stop stopColor="#C6F432" />
+                  <stop offset="1" stopColor="#8B7CFF" />
                 </linearGradient>
               </defs>
               <path d="M12 3 22 21H2L12 3Z" fill="url(#apex-grad)" />
@@ -86,15 +94,35 @@ export function SiteHeader({
               <path d="M12 12.5 16.5 19H7.5L12 12.5Z" fill="#0b1220" fillOpacity="0.4" />
             </svg>
           </span>
-          <span className="text-xl font-light tracking-tight text-foreground md:text-2xl">
-            Skin
-            <strong className="bg-gradient-to-r from-primary to-sky-300 bg-clip-text font-extrabold text-transparent">
-              Apex
-            </strong>
-          </span>
+          <span className="font-display text-xl font-bold tracking-tight text-[#EEF0F7]">SkinApex</span>
         </button>
+        {onMarket && (
+          <button type="button" onClick={onMarket} className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-[#EEF0F7]">
+            {t("header.market")}
+          </button>
+        )}
+        {onSell && (
+          <button type="button" onClick={onSell} className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-[#9AA1B5] hover:text-[#EEF0F7]">
+            {t("header.sell")}
+          </button>
+        )}
+        {onSearch && (
+          <label className="relative mx-auto hidden min-h-11 min-w-0 flex-1 items-center md:flex">
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#9AA1B5]" />
+            <input
+              value={search ?? ""}
+              onChange={(event) => onSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") onMarket?.()
+              }}
+              placeholder={t("search.placeholder")}
+              aria-label={t("search.placeholder")}
+              className="h-11 w-full rounded-[14px] border border-[#232839] bg-[#12151F] pl-10 pr-3 text-sm text-[#EEF0F7] outline-none placeholder:text-[#9AA1B5]"
+            />
+          </label>
+        )}
 
-        <div className="flex items-center gap-2 md:gap-4">
+        <div className="ml-auto flex items-center gap-2">
           {!isLoggedIn && (
             <button
               type="button"
@@ -105,7 +133,7 @@ export function SiteHeader({
                 const url = `/api/auth/steam?origin=${origin}` + (token ? `&_ingress_token=${encodeURIComponent(token)}` : "")
                 window.location.href = url
               }}
-              className="flex items-center gap-2 rounded-md bg-[#171a21] px-3 py-2 text-xs font-semibold text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-[#1b2838] hover:ring-[#66c0f4]/60"
+              className="flex min-h-11 items-center gap-2 rounded-[12px] border border-[#232839] bg-[#12151F] px-3 text-xs font-semibold text-[#EEF0F7]"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#66c0f4]" fill="currentColor" aria-hidden="true">
                 <path d="M11.98 0C5.67 0 .5 4.87.02 11.06l6.43 2.66a3.4 3.4 0 0 1 1.92-.59l2.86-4.15v-.06a4.54 4.54 0 1 1 4.54 4.54h-.1l-4.08 2.92.01.4a3.41 3.41 0 0 1-6.76.66L.07 15.4C1.52 20.4 6.32 24 11.98 24 18.62 24 24 18.63 24 12S18.62 0 11.98 0zM7.55 18.21l-1.47-.61a2.56 2.56 0 0 0 1.33 1.26 2.56 2.56 0 0 0 3.34-1.38 2.55 2.55 0 0 0 0-1.95 2.55 2.55 0 0 0-1.39-1.39 2.56 2.56 0 0 0-1.96-.02l1.52.63a1.88 1.88 0 1 1-1.45 3.47zm10.74-9.16a3.03 3.03 0 1 0-6.06 0 3.03 3.03 0 0 0 6.06 0zm-5.3 0a2.27 2.27 0 1 1 4.54 0 2.27 2.27 0 0 1-4.54 0z" />
@@ -117,7 +145,7 @@ export function SiteHeader({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label={t("header.language")}
-              className="hidden items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs text-foreground transition-colors hover:border-primary sm:flex"
+              className="hidden min-h-11 items-center gap-1.5 rounded-[12px] border border-[#232839] bg-[#12151F] px-3 text-xs text-[#EEF0F7] sm:flex"
             >
               <Globe className="h-3.5 w-3.5" />
               {currentLang.short}
@@ -151,13 +179,13 @@ export function SiteHeader({
           <div className="flex items-center gap-2">
             <WalletBalance
               amount={wallet}
-              className="text-sm font-semibold tabular-nums text-foreground"
+              className="text-sm font-semibold tabular-nums text-[#EEF0F7]"
             />
             <button
               type="button"
               onClick={() => setDepositOpen(true)}
               aria-label={t("header.deposit")}
-              className="flex h-8 w-8 items-center justify-center rounded-md bg-[#3ddc84] text-[#06210f] transition-colors hover:bg-[#4ae892]"
+              className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#C6F432] text-[#0B0D14]"
             >
               <Plus className="h-4 w-4" strokeWidth={2.75} />
             </button>
@@ -165,7 +193,7 @@ export function SiteHeader({
             <DropdownMenuTrigger
               className="flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
-              <span className="h-8 w-8 overflow-hidden rounded-lg bg-input">
+              <span className="h-11 w-11 overflow-hidden rounded-[12px] bg-[#12151F]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={displayAvatar || "/placeholder.svg"}

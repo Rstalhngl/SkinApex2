@@ -31,7 +31,7 @@ export function CurrencySwitch() {
     <DropdownMenu onOpenChange={(open) => { if (!open) setQuery("") }}>
       <DropdownMenuTrigger
         aria-label={t("header.currency")}
-        className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary"
+        className="flex min-h-11 items-center gap-1 rounded-[12px] border border-[#232839] bg-[#12151F] px-3 text-xs font-semibold text-[#EEF0F7]"
       >
         <span className="text-primary">{current.symbol}</span>
         {current.code}
