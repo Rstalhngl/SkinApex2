@@ -4,8 +4,13 @@ import { listingToSkin } from "@/lib/listing-to-skin"
 const siteUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://skinapex.net"
 
 export async function MarketplaceJsonLd() {
-  const store = await readListingsStore()
-  const listings = store.listings.filter((l) => l.status === "active").slice(0, 12)
+  let listings: Awaited<ReturnType<typeof readListingsStore>>["listings"] = []
+  try {
+    const store = await readListingsStore()
+    listings = store.listings.filter((l) => l.status === "active").slice(0, 12)
+  } catch (err) {
+    console.error("[json-ld] listings unavailable", err)
+  }
 
   const itemList = listings.map((listing, index) => {
     const skin = listingToSkin(listing)

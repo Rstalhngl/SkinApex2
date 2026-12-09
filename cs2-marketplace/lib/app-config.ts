@@ -147,13 +147,7 @@ export function getProductionChecklist(): ProductionCheckItem[] {
     id: "deposits",
     status: isPaymentDepositEnabled()
       ? "ok"
-      : isDemoDepositEnabled()
-        ? isProd
-          ? "warning"
-          : "ok"
-        : isProd
-          ? "missing"
-          : "warning",
+      : "warning",
     message: isPaymentDepositEnabled()
       ? "Paymentwall keys configured"
       : isDemoDepositEnabled()
