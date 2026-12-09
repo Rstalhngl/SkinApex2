@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useTheme } from "next-themes"
 import Link from "next/link"
-import { Banknote, ChevronDown, ExternalLink, Gavel, Globe, Handshake, LogOut, Moon, Package, PackageCheck, Settings, Sun, User, Wallet } from "lucide-react"
+import { Banknote, ChevronDown, ExternalLink, Gavel, Globe, Handshake, LogOut, Moon, Package, PackageCheck, Plus, Settings, Sun, User, Wallet } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -148,39 +148,40 @@ export function SiteHeader({
           <CartSheet />
 
           {isLoggedIn && (
+          <div className="flex items-center gap-2">
+            <WalletBalance
+              amount={wallet}
+              className="text-sm font-semibold tabular-nums text-foreground"
+            />
+            <button
+              type="button"
+              onClick={() => setDepositOpen(true)}
+              aria-label={t("header.deposit")}
+              className="flex h-8 w-8 items-center justify-center rounded-md bg-[#3ddc84] text-[#06210f] transition-colors hover:bg-[#4ae892]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.75} />
+            </button>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <div
-                role="button"
-                tabIndex={0}
-                className="flex cursor-pointer items-center gap-3 rounded-full border border-border bg-input py-1 pl-1 pr-3 transition-colors hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                <span className="h-7 w-7 overflow-hidden rounded-full border-2 border-primary">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={displayAvatar || "/placeholder.svg"}
-                    alt={displayName}
-                    className="h-full w-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                </span>
-                <span className="hidden flex-col items-start leading-tight sm:flex">
-                  <span className="text-xs font-semibold text-foreground">{displayName}</span>
-                  <WalletBalance
-                    amount={wallet}
-                    isolated
-                    className="text-[11px] font-bold text-success"
-                  />
-                </span>
-                <ChevronDown className="hidden h-3.5 w-3.5 text-muted-foreground sm:block" />
-              </div>
+            <DropdownMenuTrigger
+              className="flex items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <span className="h-8 w-8 overflow-hidden rounded-lg bg-input">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={displayAvatar || "/placeholder.svg"}
+                  alt={displayName}
+                  className="h-full w-full object-cover"
+                  referrerPolicy="no-referrer"
+                />
+              </span>
+              <ChevronDown className="h-4 w-4 text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56 border-border bg-card">
-              <div className="px-2 py-1.5 sm:hidden">
+              <div className="px-2 py-1.5">
                 <p className="text-sm font-semibold text-foreground">{displayName}</p>
                 <WalletBalance amount={wallet} className="text-xs font-bold text-success" />
               </div>
-              <DropdownMenuSeparator className="bg-border sm:hidden" />
+              <DropdownMenuSeparator className="bg-border" />
               <ProfileSheet trigger={
                 <DropdownMenuItem
                   onSelect={(e) => e.preventDefault()}
@@ -290,6 +291,7 @@ export function SiteHeader({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
           )}
         </div>
       </header>
