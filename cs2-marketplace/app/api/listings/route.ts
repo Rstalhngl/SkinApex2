@@ -14,6 +14,7 @@ import { verifyAssetOwnership } from "@/lib/steam-inventory"
 import { isListingBanned } from "@/lib/moderation-store"
 import { publishListingCreated, publishListingsChanged } from "@/lib/ws-publish"
 import { isTradeBotEnabled, getSteamBotTradeUrl } from "@/lib/trade-bot-config"
+import { netAfterCommission } from "@/lib/money"
 import { addUserNotification } from "@/lib/notifications-store"
 
 const COMMISSION = 0.07
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "already_listed" }, { status: 400 })
     }
 
-    const net = Math.round(priceTry * (1 - COMMISSION))
+    const net = netAfterCommission(priceTry, COMMISSION)
     const resolvedType = resolveItemType(item.type ?? "", item.name, item.marketHashName)
     const hasFloat = item.hasFloat ?? itemHasFloat(resolvedType, item.name, item.marketHashName)
     const botMode = isTradeBotEnabled()
@@ -171,7 +172,7 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 })
     }
 
-    const net = Math.round(priceTry * (1 - COMMISSION))
+    const net = netAfterCommission(priceTry, COMMISSION)
     store.listings[idx] = { ...listing, priceTry, netToSeller: net }
     await writeListingsStore(store)
 

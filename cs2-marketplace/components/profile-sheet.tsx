@@ -28,6 +28,10 @@ import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { OrdersPanel } from "@/components/orders-panel"
 import { formatPrice, steamProfileUrl } from "@/lib/skins"
+import { formatTryAmount } from "@/lib/display-fx"
+import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { netAfterCommission } from "@/lib/money"
+import { useCurrency } from "@/lib/currency"
 import { usableSteamName } from "@/lib/steam-name"
 import { listingErrorMessage } from "@/lib/listing-errors"
 import { fetchWalletData, fetchWithdrawals, type WalletTransaction, type WithdrawalRecord, type WithdrawalStatus } from "@/lib/user-data-client"
@@ -354,6 +358,7 @@ function InventoryTab({
   onListClick: (item: InventoryItem, price: number | null) => void
 }) {
   const { t } = useI18n()
+  useCurrency()
   const { steamProfile, items: marketItems } = useMarket()
   const [invItems, setInvItems] = useState<InventoryItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -496,7 +501,7 @@ function InventoryTab({
               <InvCard
                 key={item.assetId}
                 item={item}
-                price={item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null}
+                price={referencePrice(item, priceByHash)}
                 onListClick={onListClick}
               />
             ))}
@@ -523,7 +528,7 @@ function InventoryTab({
               <InvCard
                 key={item.assetId}
                 item={item}
-                price={item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null}
+                price={referencePrice(item, priceByHash)}
                 onListClick={onListClick}
               />
             ))}
@@ -544,6 +549,12 @@ function InventoryTab({
   )
 }
 
+function referencePrice(item: InventoryItem, fallback: Map<string, number>): number | null {
+  const live = item.marketHashName ? getMarketReferencePriceTry(item.marketHashName) : null
+  if (live != null) return live
+  return item.marketHashName ? fallback.get(item.marketHashName) ?? null : null
+}
+
 function ListingDialog({
   item, refPrice, open, onClose, onConfirm
 }: {
@@ -555,10 +566,11 @@ function ListingDialog({
 }) {
   const [price, setPrice] = useState("")
   const [saving, setSaving] = useState(false)
+  useCurrency()
 
   useEffect(() => {
     if (open) {
-      setPrice(refPrice != null ? String(Math.round(refPrice)) : "")
+      setPrice(refPrice != null ? String(refPrice) : "")
     } else {
       setPrice("")
     }
@@ -567,10 +579,9 @@ function ListingDialog({
   if (!open || !item) return null
 
   const priceNum = parseFloat(price) || 0
-  const commission = Math.round(priceNum * COMMISSION_RATE)
-  const netToSeller = Math.round(priceNum * (1 - COMMISSION_RATE))
-  const fmt = (v: number) =>
-    new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(v)
+  const netToSeller = netAfterCommission(priceNum, COMMISSION_RATE)
+  const commission = Math.round((priceNum - netToSeller) * 100) / 100
+  const fmt = (v: number) => formatTryAmount(v, "TRY")
   const displayName = (item.name ?? "").replace("StatTrak™ ", "").replace("Souvenir ", "")
 
   const handleConfirm = async () => {
@@ -586,7 +597,7 @@ function ListingDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="border-border bg-card sm:max-w-md">
+      <DialogContent className="w-full min-w-0 overflow-hidden border-border bg-card sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Tag className="h-5 w-5 text-primary" />
@@ -597,17 +608,17 @@ function ListingDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={item.img || "/placeholder.svg"}
             alt={displayName}
-            className="h-14 w-16 object-contain"
+            className="h-14 w-16 shrink-0 object-contain"
             referrerPolicy="no-referrer"
             onError={(e) => { (e.target as HTMLImageElement).src = "/placeholder.svg" }}
           />
-          <div>
-            <p className="text-xs font-semibold text-foreground">{displayName}</p>
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 break-words text-xs font-semibold leading-snug text-foreground">{displayName}</p>
             {item.exterior && <p className="text-[10px] text-muted-foreground">{item.exterior}</p>}
           </div>
         </div>
@@ -633,17 +644,17 @@ function ListingDialog({
 
         {priceNum > 0 && (
           <div className="rounded-lg border border-border bg-input p-3 space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Satış Fiyatı</span>
-              <span className="font-semibold text-foreground">{fmt(priceNum)}</span>
+            <div className="flex justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">Satış Fiyatı</span>
+              <span className="shrink-0 font-semibold text-foreground">{fmt(priceNum)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Platform Komisyonu (%7)</span>
-              <span className="text-destructive">-{fmt(commission)}</span>
+            <div className="flex justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">Platform Komisyonu (%7)</span>
+              <span className="shrink-0 text-destructive">-{fmt(commission)}</span>
             </div>
-            <div className="flex justify-between border-t border-border pt-1 mt-1">
-              <span className="font-bold text-foreground">Elinize Geçecek</span>
-              <span className="font-bold text-success">{fmt(netToSeller)}</span>
+            <div className="mt-1 flex justify-between gap-3 border-t border-border pt-1">
+              <span className="min-w-0 font-bold text-foreground">Elinize Geçecek</span>
+              <span className="shrink-0 font-bold text-success">{fmt(netToSeller)}</span>
             </div>
           </div>
         )}
@@ -735,7 +746,7 @@ export function ProfileSheet({ trigger }: { trigger?: React.ReactNode }) {
     <>
       <Sheet>
         {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-        <SheetContent className="flex h-full w-full flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-lg">
+        <SheetContent className="flex h-full w-full max-w-[100vw] flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b border-border px-5 py-4">
             <SheetTitle className="flex items-center gap-2 text-foreground">
               <User className="h-5 w-5 text-primary" />

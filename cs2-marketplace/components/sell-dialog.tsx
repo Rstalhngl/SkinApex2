@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, formatUSD } from "@/lib/skins"
+import { getMarketReferencePriceTry, getMarketReferencePriceUsd } from "@/lib/cs2-api"
+import { useCurrency } from "@/lib/currency"
 import { useI18n } from "@/lib/i18n"
 
 export function SellDialog({
@@ -26,7 +28,10 @@ export function SellDialog({
 }) {
   const { listForSale, delistSkin, listedSkins } = useMarket()
   const { t } = useI18n()
-  const [price, setPrice] = useState(skin ? String(skin.price) : "")
+  useCurrency()
+  const referenceTry = skin ? getMarketReferencePriceTry(skin.marketHashName) : null
+  const referenceUsd = skin ? getMarketReferencePriceUsd(skin.marketHashName) : undefined
+  const [price, setPrice] = useState(skin ? String(referenceTry ?? skin.price) : "")
 
   const isListed = skin ? listedSkins.includes(skin.id) : false
 
@@ -48,13 +53,13 @@ export function SellDialog({
 
   return (
     <Dialog open={!!skin} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="border-border bg-card sm:max-w-md">
+      <DialogContent className="w-full min-w-0 overflow-hidden border-border bg-card sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
-            <Tag className="h-5 w-5 text-primary" />
+            <Tag className="h-5 w-5 shrink-0 text-primary" />
             {isListed ? t("sell.delist") : t("sell.title")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             {skin.type} | {skin.title}{skin.hasFloat !== false ? " — " + skin.exterior : ""}
           </DialogDescription>
         </DialogHeader>
@@ -84,8 +89,10 @@ export function SellDialog({
                 className="border-border bg-input text-foreground"
               />
               <p className="text-xs text-muted-foreground">
-                {t("sell.marketRef")} {formatPrice(skin.price)}
-                <span className="ml-1 text-muted-foreground/60">({formatUSD(skin.priceUsd ?? skin.price)})</span>
+                {t("sell.marketRef")} {formatPrice(referenceTry ?? skin.price)}
+                {(referenceUsd ?? skin.priceUsd) != null && (
+                  <span className="ml-1 text-muted-foreground/60">({formatUSD(referenceUsd ?? skin.priceUsd ?? 0)})</span>
+                )}
               </p>
             </div>
           </div>

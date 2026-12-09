@@ -34,6 +34,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
+import { useCurrency } from "@/lib/currency"
+import { formatTryAmount } from "@/lib/display-fx"
+import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { netAfterCommission } from "@/lib/money"
 import { formatPrice } from "@/lib/skins"
 import { createListingWithError } from "@/lib/listings"
 import { listingErrorMessage } from "@/lib/listing-errors"
@@ -52,11 +56,7 @@ const INV_PAGE_SIZE = 48
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
 function formatTry(value: number): string {
-  return new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency: "TRY",
-    maximumFractionDigits: 0,
-  }).format(value)
+  return formatTryAmount(value, "TRY")
 }
 
 
@@ -88,13 +88,13 @@ function ListingDialog({
   onConfirm,
 }: ListingDialogProps) {
   const { t } = useI18n()
+  useCurrency()
   const [price, setPrice] = useState<string>("")
   const [saving, setSaving] = useState(false)
 
-  // Sync price input when dialog opens/closes or refPrice changes
   useEffect(() => {
     if (open) {
-      setPrice(refPrice != null ? String(Math.round(refPrice)) : "")
+      setPrice(refPrice != null ? String(refPrice) : "")
     } else {
       setPrice("")
     }
@@ -103,8 +103,8 @@ function ListingDialog({
   if (!open || !item) return null
 
   const priceNum = parseFloat(price) || 0
-  const commission = Math.round(priceNum * COMMISSION)
-  const netToSeller = Math.round(priceNum * (1 - COMMISSION))
+  const netToSeller = netAfterCommission(priceNum, COMMISSION)
+  const commission = Math.round((priceNum - netToSeller) * 100) / 100
   const isValid = priceNum > 0
 
   const handleConfirm = async () => {
@@ -124,7 +124,7 @@ function ListingDialog({
       onOpenChange={(isOpen) => { if (!isOpen) onClose() }}
     >
       <DialogContent
-        className="border-border bg-card sm:max-w-md"
+        className="w-full min-w-0 overflow-hidden border-border bg-card sm:max-w-md [&>*]:min-w-0"
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
@@ -137,7 +137,7 @@ function ListingDialog({
         </DialogHeader>
 
         {/* Item preview */}
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-input p-3">
+        <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border border-border bg-input p-3">
           <div className="relative flex h-14 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-card">
             <div
               className="absolute inset-y-0 left-0 w-1 rounded-l-md"
@@ -156,7 +156,7 @@ function ListingDialog({
             <p className="text-[10px] font-bold uppercase text-muted-foreground">
               {item.type ?? ""}
             </p>
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p className="line-clamp-2 break-words text-sm font-semibold leading-snug text-foreground">
               {(item.name ?? "").replace("StatTrak™ ", "").replace("Souvenir ", "")}
             </p>
             {item.rarity && (
@@ -181,7 +181,8 @@ function ListingDialog({
             </span>
             <Input
               type="number"
-              min={1}
+              min={0.01}
+              step={0.01}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleConfirm()}
@@ -200,17 +201,17 @@ function ListingDialog({
         {/* Commission breakdown — only visible when price is entered */}
         {isValid && (
           <div className="space-y-1.5 rounded-lg border border-border bg-input p-3 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">{t("sell.breakdownPrice")}</span>
-              <span className="font-semibold text-foreground">{formatTry(priceNum)}</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">{t("sell.breakdownPrice")}</span>
+              <span className="shrink-0 font-semibold text-foreground">{formatTry(priceNum)}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">{t("sell.commissionLabel")}</span>
-              <span className="font-semibold text-destructive">− {formatTry(commission)}</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">{t("sell.commissionLabel")}</span>
+              <span className="shrink-0 font-semibold text-destructive">− {formatTry(commission)}</span>
             </div>
-            <div className="flex items-center justify-between border-t border-border pt-1.5">
-              <span className="font-bold text-foreground">{t("sell.netProceeds")}</span>
-              <span className="text-base font-bold text-success">{formatTry(netToSeller)}</span>
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-1.5">
+              <span className="min-w-0 font-bold text-foreground">{t("sell.netProceeds")}</span>
+              <span className="shrink-0 text-base font-bold text-success">{formatTry(netToSeller)}</span>
             </div>
           </div>
         )}
@@ -355,6 +356,7 @@ interface InventorySheetProps {
 
 export function InventorySheet({ trigger }: InventorySheetProps) {
   const { t } = useI18n()
+  useCurrency()
   const { steamProfile, items: marketItems, openProfileCompletion } = useMarket()
 
   const priceByHash = useMemo(() => {
@@ -489,8 +491,11 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
   const shownTradable = tradable.slice(0, visibleTradable)
   const shownLocked = locked.slice(0, visibleLocked)
 
-  const getRefPrice = (item: InventoryItem) =>
-    item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null
+  const getRefPrice = (item: InventoryItem) => {
+    const live = item.marketHashName ? getMarketReferencePriceTry(item.marketHashName) : null
+    if (live != null) return live
+    return item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null
+  }
 
   return (
     <>
@@ -503,7 +508,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
         )}
 
         <SheetContent
-          className="flex h-full w-full flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-2xl"
+          className="flex h-full w-full max-w-[100vw] flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-2xl"
         >
           {/* Header */}
           <SheetHeader className="shrink-0 border-b border-border px-5 py-4 pr-14">
@@ -534,7 +539,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
           </SheetHeader>
 
           {/* Body */}
-          <div className="scrollbar-skinapex min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-0.5">
+          <div className="scrollbar-skinapex min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pr-0.5">
             {/* Loading spinner */}
             {loading && (
               <div className="flex flex-col items-center justify-center gap-3 py-16">
@@ -605,7 +610,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
                     <p className="mb-3 text-[11px] font-semibold text-success">
                       {t("inventory.tradable")} ({tradable.length})
                     </p>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
+                    <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
                       {shownTradable.map((item) => (
                         <InventoryCard
                           key={item.assetId}
@@ -633,7 +638,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
                     <p className="mb-3 text-[11px] font-semibold text-muted-foreground">
                       {t("inventory.locked")} ({locked.length})
                     </p>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 opacity-60">
+                    <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 opacity-60">
                       {shownLocked.map((item) => (
                         <InventoryCard
                           key={item.assetId}

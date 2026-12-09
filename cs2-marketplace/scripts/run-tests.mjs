@@ -94,3 +94,11 @@ test("cart merges local and server listing ids on login", () => {
   assert.doesNotMatch(providerSrc, /syncCartPrices/)
   assert.doesNotMatch(providerSrc, /cartListingIdsRef/)
 })
+
+test("charm prices use the souvenir market name and kuruş commission", async () => {
+  const prices = readFileSync(join(root, "lib/cs2-api.ts"), "utf8")
+  assert.match(prices, /Souvenir Charm \|/)
+  assert.match(prices, /getMarketReferencePriceTry/)
+  const money = await import(pathToFileURL(join(root, "lib/money.ts")).href)
+  assert.equal(money.netAfterCommission(5, 0.07), 4.65)
+})

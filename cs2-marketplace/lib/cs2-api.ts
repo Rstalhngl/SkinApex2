@@ -1,5 +1,6 @@
 import type { Skin, Rarity, Exterior } from "./skins"
-import { getUsdToTry } from "./skins"
+import { tryFromUsd } from "./display-fx"
+import { roundMoney } from "./money"
 
 const BASE = "https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en"
 
@@ -124,32 +125,55 @@ const WEAR_SUFFIXES = [
   " (Factory New)", " (Minimal Wear)", " (Field-Tested)", " (Well-Worn)", " (Battle-Scarred)"
 ]
 
-/** Steam / Skinport reference price in USD for a market_hash_name. */
-export function getMarketReferencePriceUsd(marketHashName?: string): number | undefined {
-  if (!marketHashName) return undefined
+function priceAliases(name: string): string[] {
+  const names = [name]
+  if (name.startsWith("Charm | ")) {
+    names.push(`Souvenir Charm | ${name.slice("Charm | ".length)}`)
+  } else if (name.startsWith("Souvenir Charm | ")) {
+    names.push(`Charm | ${name.slice("Souvenir Charm | ".length)}`)
+  }
+  return names
+}
 
-  const exact = priceMap[marketHashName]
-  if (exact) return exact
+function priceForName(name: string): number | undefined {
+  const exact = priceMap[name]
+  if (exact && exact > 0) return exact
 
-  let baseName = marketHashName
+  let baseName = name
   for (const suffix of WEAR_SUFFIXES) {
-    if (marketHashName.endsWith(suffix)) {
-      baseName = marketHashName.slice(0, -suffix.length)
+    if (name.endsWith(suffix)) {
+      baseName = name.slice(0, -suffix.length)
       break
     }
   }
+  if (baseName === name) return undefined
 
   const found: number[] = []
   for (const suffix of WEAR_SUFFIXES) {
-    const p = priceMap[baseName + suffix]
-    if (p) found.push(p)
+    const price = priceMap[baseName + suffix]
+    if (price && price > 0) found.push(price)
   }
-  if (found.length > 0) {
-    found.sort((a, b) => a - b)
-    return found[Math.floor(found.length / 2)]
-  }
+  if (found.length === 0) return undefined
+  found.sort((a, b) => a - b)
+  return found[Math.floor(found.length / 2)]
+}
 
+/** Steam / Skinport reference price in USD for a market_hash_name. */
+export function getMarketReferencePriceUsd(marketHashName?: string): number | undefined {
+  if (!marketHashName) return undefined
+  for (const name of priceAliases(marketHashName)) {
+    const price = priceForName(name)
+    if (price) return price
+  }
   return undefined
+}
+
+/** Current market price in TRY, using the live USD rate. */
+export function getMarketReferencePriceTry(marketHashName?: string): number | null {
+  const usd = getMarketReferencePriceUsd(marketHashName)
+  if (!usd) return null
+  const tryAmount = roundMoney(tryFromUsd(usd))
+  return tryAmount > 0 ? tryAmount : null
 }
 
 /** Compare listing TRY price to Steam reference. Positive discount = cheaper, negative = premium. */
@@ -160,7 +184,7 @@ export function computeMarketDiscount(
   const priceUsd = getMarketReferencePriceUsd(marketHashName)
   if (!priceUsd || listingPriceTry <= 0) return { discount: 0, priceUsd }
 
-  const refPriceTry = Math.round(priceUsd * getUsdToTry())
+  const refPriceTry = roundMoney(tryFromUsd(priceUsd))
   if (refPriceTry <= 0) return { discount: 0, priceUsd, refPriceTry }
 
   const ratio = listingPriceTry / refPriceTry
@@ -373,8 +397,7 @@ export function transformSkin(raw: CS2SkinRaw, index: number): Skin | null {
   const realPrice = resolvePrice(raw.market_hash_name, isSpecial, rarity, seed)
   const [prMin, prMax] = isSpecial ? KNIFE_GLOVE_PRICE : WEAPON_PRICE[rarity]
   const refPriceUsd = realPrice ?? Math.round(rnd(seed, 1, prMin, prMax) * 100) / 100
-  const rate = getUsdToTry()
-  const refPriceTry = Math.round(refPriceUsd * rate) // Steam reference in TRY
+  const refPriceTry = Math.max(1, Math.round(tryFromUsd(refPriceUsd)))
 
   // ~30% of listings are priced above market (premium), 70% below (discount)
   const isPremium = xr(seed + 33_333) < 0.30
@@ -424,7 +447,7 @@ export function transformAgent(raw: CS2AgentRaw, index: number): Skin | null {
   const realPrice = priceMap[mhn]
   const [prMin, prMax] = AGENT_PRICE[rarity]
   const priceUsd = realPrice ?? Math.round(rnd(seed, 1, prMin, prMax) * 100) / 100
-  const price = Math.round(priceUsd * getUsdToTry())
+  const price = Math.max(1, Math.round(tryFromUsd(priceUsd)))
   const discount = Math.round(rnd(seed, 2, 5, 30))
   return {
     id: 4000 + index,
@@ -454,7 +477,7 @@ export function transformMusicKit(raw: CS2MusicKitRaw, index: number): Skin | nu
   const mhn = raw.market_hash_name || `Music Kit | ${raw.name}`
   const realPrice = priceMap[mhn] || priceMap[`StatTrak™ Music Kit | ${raw.name}`]
   const priceUsd = realPrice ?? Math.round(rnd(seed, 1, MUSIC_PRICE[0], MUSIC_PRICE[1]) * 100) / 100
-  const price = Math.round(priceUsd * getUsdToTry())
+  const price = Math.max(1, Math.round(tryFromUsd(priceUsd)))
   const discount = Math.round(rnd(seed, 2, 3, 25))
   return {
     id: 5000 + index,
@@ -489,7 +512,7 @@ export function transformSticker(raw: CS2StickerRaw, index: number): Skin | null
   const realPrice = priceMap[mhn]
   const [prMin, prMax] = STICKER_PRICE[rarity]
   const priceUsd = realPrice ?? Math.round(rnd(seed, 1, prMin, prMax) * 100) / 100
-  const price = Math.round(priceUsd * getUsdToTry())
+  const price = Math.max(1, Math.round(tryFromUsd(priceUsd)))
   const discount = Math.round(rnd(seed, 2, 3, 30))
   return {
     id: 6000 + index,
