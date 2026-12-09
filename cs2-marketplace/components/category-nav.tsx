@@ -81,8 +81,9 @@ export function CategoryNav({
       <nav
         aria-label={t("nav.categories")}
         data-category-nav
-        className="flex items-center gap-1 overflow-x-auto border-b border-[#232839] bg-[#0B0D14] px-4 [scrollbar-width:none] md:px-8 [&::-webkit-scrollbar]:hidden"
+        className="border-b border-[#232839] bg-[#0B0D14]"
       >
+        <div className="mx-auto flex w-full max-w-[1296px] items-center gap-1 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <span className="inline-flex min-h-11 shrink-0 cursor-default items-center rounded-[12px] px-3 text-sm font-medium text-[#9AA1B5]">
           {t("nav.browse")}
         </span>
@@ -107,6 +108,7 @@ export function CategoryNav({
             </button>
           )
         })}
+        </div>
       </nav>
       {openKey && (
         <WeaponPanel

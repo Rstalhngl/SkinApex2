@@ -76,7 +76,8 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="flex min-h-16 items-center gap-3 border-b border-[#232839] bg-[#0B0D14] px-4 md:px-8">
+      <header className="border-b border-[#232839] bg-[#0B0D14]">
+        <div className="mx-auto flex min-h-16 w-full max-w-[1296px] items-center gap-3 px-6">
         <button onClick={onResetFilters} className="group flex min-h-11 shrink-0 items-center gap-2" aria-label={t("header.home")}>
           <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-[12px] bg-[#12151F] ring-1 ring-inset ring-[#232839]">
             <svg viewBox="0 0 24 24" className="relative h-7 w-7" fill="none" aria-hidden="true">
@@ -321,6 +322,7 @@ export function SiteHeader({
           </DropdownMenu>
           </div>
           )}
+        </div>
         </div>
       </header>
 

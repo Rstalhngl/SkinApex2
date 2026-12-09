@@ -229,6 +229,7 @@ export function Marketplace() {
 
   return (
     <div className="min-h-screen bg-[#0B0D14] pb-16">
+      <div className="relative z-10">
       <LiveTicker />
       <div ref={stickyRef} className="sticky top-0 z-50">
         <SiteHeader
@@ -272,7 +273,7 @@ export function Marketplace() {
           }}
         />
       ) : (
-      <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 md:grid-cols-[260px_1fr] md:px-10">
+      <div className="mx-auto grid w-full max-w-[1296px] gap-6 px-6 py-6 md:grid-cols-[260px_1fr]">
         <aside className="hidden md:block">
           <div
             className="scrollbar-skinapex sticky overflow-y-auto rounded-xl border border-border bg-card p-4"
@@ -452,6 +453,7 @@ export function Marketplace() {
       </a>
 
       <SiteFooter />
+      </div>
     </div>
   )
 }

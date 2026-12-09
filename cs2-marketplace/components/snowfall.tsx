@@ -103,7 +103,7 @@ export function Snowfall() {
       ref={canvasRef}
       aria-hidden
       data-snowfall
-      className="pointer-events-none fixed inset-0 z-[35]"
+      className="pointer-events-none fixed inset-0 z-0"
     />
   )
 }
