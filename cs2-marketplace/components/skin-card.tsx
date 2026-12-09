@@ -154,7 +154,7 @@ export function SkinCard({
         {isMyListing ? (
           <Button
             onClick={() => onDelist?.(skin)}
-            className="h-8 w-full bg-destructive text-xs font-semibold text-destructive-foreground hover:bg-destructive/90"
+            className="h-8 w-full cursor-pointer border border-destructive/30 bg-destructive/10 text-xs font-semibold text-destructive transition-colors hover:border-destructive hover:bg-destructive hover:text-white"
           >
             <XCircle className="mr-1 h-3 w-3 shrink-0" />
             <span className="truncate">{t("sell.unpublish")}</span>
