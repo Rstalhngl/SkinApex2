@@ -42,18 +42,8 @@ import { cn } from "@/lib/utils"
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
+import { fetchOwnInventory } from "@/lib/inventory-client"
 import type { InventoryItem } from "@/lib/inventory-types"
-
-type ApiResponse =
-  | {
-      items: InventoryItem[]
-      total: number
-      error?: undefined
-      listingsClosed?: number
-      stale?: boolean
-      cached?: boolean
-    }
-  | { items: []; error: string; listingsClosed?: number; stale?: boolean; cached?: boolean }
 
 const COMMISSION = 0.07
 const STEAM_IMG_BASE = "https://community.akamai.steamstatic.com/economy/image/"
@@ -403,68 +393,30 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
 
     setLoading(true)
     setFetchError(null)
+    const watchdog = setTimeout(() => {
+      setLoading(false)
+      setFetchError("timeout")
+    }, 18_000)
 
     try {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 55_000)
-      const qs = new URLSearchParams({ steamId })
-      if (forceRefresh) qs.set("refresh", "1")
-      const res = await fetch(`/api/inventory?${qs.toString()}`, {
-        signal: controller.signal,
-        credentials: "same-origin",
-      })
-      clearTimeout(timer)
-      if (res.status === 401) {
-        setFetchError("unauthorized")
+      const data = await fetchOwnInventory(steamId, forceRefresh)
+      clearTimeout(watchdog)
+      if (data.error) {
+        setFetchError(data.error)
         setInventoryItems([])
         setTotal(0)
-        return
-      }
-      if (res.status === 403) {
-        setFetchError("forbidden")
-        setInventoryItems([])
-        setTotal(0)
-        return
-      }
-      if (res.status === 429) {
-        setFetchError("rate_limited")
-        setInventoryItems([])
-        setTotal(0)
-        return
-      }
-      if (!res.ok) throw new Error(`http_${res.status}`)
-
-      const data: ApiResponse = await res.json()
-
-      if ("error" in data && data.error) {
-        setFetchError(
-          data.error === "private" ? "private"
-            : data.error === "timeout" ? "timeout"
-              : data.error === "steam_429" || data.error === "steam_503" || data.error === "steam_unavailable"
-                ? "steam_busy"
-                : "error",
-        )
-        setInventoryItems([])
-        setTotal(0)
-        if (data.listingsClosed && data.listingsClosed > 0) {
+        if (data.listingsClosed > 0) {
           toast.info(t("listings.closedPrivate", { count: data.listingsClosed }))
         }
       } else {
-        // Defensively filter out any malformed items
-        const safe = (data.items ?? []).filter(
-          (item): item is InventoryItem =>
-            typeof item === "object" &&
-            item !== null &&
-            typeof item.assetId === "string",
-        )
-        setInventoryItems(safe)
-        setTotal(data.total ?? safe.length)
-        if ("stale" in data && data.stale) {
-          toast.info(t("inventory.steamBusy"))
-        }
+        setInventoryItems(data.items)
+        setTotal(data.total)
+        setFetchError(null)
+        if (data.stale) toast.info(t("inventory.steamBusy"))
       }
-    } catch (e) {
-      setFetchError(e instanceof Error && e.name === "AbortError" ? "timeout" : "error")
+    } catch {
+      clearTimeout(watchdog)
+      setFetchError("error")
       setInventoryItems([])
       setTotal(0)
     } finally {

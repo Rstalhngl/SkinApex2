@@ -69,6 +69,14 @@ test("admin email subjects avoid generic fallback for known alerts", async () =>
   assert.doesNotMatch(withdraw, /SkinApex admin uyarısı/)
 })
 
+test("steam inventory pagination reads more_items", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/steam-community-inventory.ts")).href)
+  assert.equal(mod.inventoryPageHasMore({ more_items: 1 }), true)
+  assert.equal(mod.inventoryPageHasMore({ more_items: true }), true)
+  assert.equal(mod.inventoryPageHasMore({ more: 1 }), true)
+  assert.equal(mod.inventoryPageHasMore({ more_items: 0, more: 0 }), false)
+})
+
 test("cart merges local and server listing ids on login", () => {
   const storageSrc = readFileSync(join(root, "lib/cart-storage.ts"), "utf8")
   const resolverSrc = readFileSync(join(root, "lib/cart-resolver.ts"), "utf8")

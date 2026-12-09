@@ -22,7 +22,7 @@ const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
 const INV_RESPONSE_CACHE_MS = 900_000
 const INV_STALE_MAX_MS = 45 * 60_000
 const INV_SNAPSHOT_STALE_MAX_MS = 24 * 60 * 60_000
-const INV_LOAD_TIMEOUT_MS = 48_000
+const INV_LOAD_TIMEOUT_MS = 12_000
 const MIN_STEAM_FETCH_GAP_MS = Number(process.env.STEAM_INVENTORY_USER_GAP_MS) || 120_000
 
 type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
@@ -108,7 +108,9 @@ async function loadInventoryFromSteam(steamId: string): Promise<{ items: Invento
   const at = Date.now()
   invResponseCache.set(steamId, { items, total, at })
   lastSteamFetchAt.set(steamId, at)
-  await saveInventorySnapshot(steamId, { items, total, fetchedAt: at })
+  void saveInventorySnapshot(steamId, { items, total, fetchedAt: at }).catch((err) => {
+    console.error("Inventory snapshot save failed:", err)
+  })
   return { items, total }
 }
 
@@ -249,8 +251,12 @@ export async function GET(request: NextRequest) {
 
   let cached = invResponseCache.get(steamId)
   if (!cached) {
-    const snap = await getInventorySnapshot(steamId)
-    if (snap) cached = hydrateMemoryFromSnapshot(steamId, snap)
+    try {
+      const snap = await getInventorySnapshot(steamId)
+      if (snap) cached = hydrateMemoryFromSnapshot(steamId, snap)
+    } catch (err) {
+      console.error("Inventory snapshot read failed:", err)
+    }
   }
 
   if (!forceRefresh && cached && Date.now() - cached.at < INV_RESPONSE_CACHE_MS) {
@@ -317,7 +323,12 @@ export async function GET(request: NextRequest) {
         ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       })
     }
-    if (msg.includes("TimeoutError") || msg.includes("aborted")) {
+    if (
+      msg === "timeout" ||
+      msg.includes("TimeoutError") ||
+      msg.includes("aborted") ||
+      msg.includes("ETIMEDOUT")
+    ) {
       const staleRes = await returnStaleIfAny(steamId, "timeout")
       if (staleRes) return staleRes
       return NextResponse.json({ error: "timeout", items: [] })

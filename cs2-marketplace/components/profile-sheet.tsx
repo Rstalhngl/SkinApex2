@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   ExternalLink, Lock, Package, Pencil, RefreshCw, Tag, User, XCircle,
 } from "lucide-react"
@@ -31,6 +31,7 @@ import { formatPrice, steamProfileUrl } from "@/lib/skins"
 import { usableSteamName } from "@/lib/steam-name"
 import { listingErrorMessage } from "@/lib/listing-errors"
 import { fetchWalletData, fetchWithdrawals, type WalletTransaction, type WithdrawalRecord, type WithdrawalStatus } from "@/lib/user-data-client"
+import { fetchOwnInventory, type InventoryClientError } from "@/lib/inventory-client"
 import type { InventoryItem } from "@/lib/inventory-types"
 import { cn } from "@/lib/utils"
 
@@ -356,11 +357,10 @@ function InventoryTab({
   const { steamProfile, items: marketItems } = useMarket()
   const [invItems, setInvItems] = useState<InventoryItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<InventoryClientError | null>(null)
   const [total, setTotal] = useState(0)
   const [visibleTradable, setVisibleTradable] = useState(INV_PAGE_SIZE)
   const [visibleLocked, setVisibleLocked] = useState(INV_PAGE_SIZE)
-  const loadedFor = useRef<string | null>(null)
 
   const priceByHash = useMemo(() => {
     const map = new Map<string, number>()
@@ -372,64 +372,46 @@ function InventoryTab({
     return map
   }, [marketItems])
 
-  const fetchInv = async () => {
+  const applyInventory = (loaded: Awaited<ReturnType<typeof fetchOwnInventory>>) => {
+    setInvItems(loaded.items)
+    setTotal(loaded.total)
+    setError(loaded.error)
+    setLoading(false)
+  }
+
+  const fetchInv = (refresh = false) => {
     const steamId = steamProfile?.steamId
     if (!steamId) return
     setLoading(true)
     setError(null)
-    try {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 55_000)
-      const res = await fetch(`/api/inventory?steamId=${encodeURIComponent(steamId)}`, {
-        signal: controller.signal,
-        credentials: "same-origin",
-      })
-      clearTimeout(timer)
-      if (res.status === 429) throw new Error("rate_limited")
-      if (!res.ok) throw new Error(`http_${res.status}`)
-      const data = await res.json()
-      if (data.error === "private") { setError("private"); setInvItems([]); setTotal(0) }
-      else if (data.error === "timeout") { setError("timeout"); setInvItems([]); setTotal(0) }
-      else if (
-        data.error === "steam_429" ||
-        data.error === "steam_503" ||
-        data.error === "steam_unavailable"
-      ) {
-        setError("steam_busy")
-        setInvItems([])
-        setTotal(0)
-      } else if (data.error) { setError("error"); setInvItems([]); setTotal(0) }
-      else {
-        const safe = (data.items ?? []).filter(
-          (item: unknown): item is InventoryItem =>
-            typeof item === "object" &&
-            item !== null &&
-            typeof (item as InventoryItem).assetId === "string",
-        )
-        setInvItems(safe)
-        setTotal(data.total ?? safe.length)
-      }
-      loadedFor.current = steamId
-    } catch (e) {
-      setError(e instanceof Error && e.name === "AbortError" ? "timeout" : "error")
-      setInvItems([])
-      setTotal(0)
-    } finally { setLoading(false) }
+    void fetchOwnInventory(steamId, refresh).then(applyInventory)
   }
 
   useEffect(() => {
     const steamId = steamProfile?.steamId
     if (!active || !steamId) return
-    if (loadedFor.current === steamId) return
-    void fetchInv()
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    const watchdog = setTimeout(() => {
+      if (!cancelled) {
+        setLoading(false)
+        setError("timeout")
+      }
+    }, 18_000)
+    void fetchOwnInventory(steamId).then((loaded) => {
+      if (cancelled) return
+      clearTimeout(watchdog)
+      applyInventory(loaded)
+    })
+    return () => {
+      cancelled = true
+      clearTimeout(watchdog)
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, steamProfile?.steamId])
 
   useEffect(() => {
-    loadedFor.current = null
-    setInvItems([])
-    setTotal(0)
-    setError(null)
     setVisibleTradable(INV_PAGE_SIZE)
     setVisibleLocked(INV_PAGE_SIZE)
   }, [steamProfile?.steamId])
@@ -462,7 +444,7 @@ function InventoryTab({
         <ExternalLink className="h-3.5 w-3.5" />
         {t("inventory.makePublic")}
       </a>
-      <Button variant="outline" size="sm" onClick={() => { loadedFor.current = null; void fetchInv() }} className="border-border text-xs">
+      <Button variant="outline" size="sm" onClick={() => fetchInv(true)} className="border-border text-xs">
         <RefreshCw className="mr-1.5 h-3.5 w-3.5" />{t("inventory.retry")}
       </Button>
     </div>
@@ -474,11 +456,11 @@ function InventoryTab({
       <p className="text-xs text-muted-foreground">
         {error === "timeout"
           ? t("inventory.timeout")
-          : error === "steam_busy"
+          : error === "steam_busy" || error === "rate_limited"
             ? t("inventory.steamBusy")
             : t("inventory.error")}
       </p>
-      <Button variant="outline" size="sm" onClick={() => { loadedFor.current = null; void fetchInv() }} className="border-border">
+      <Button variant="outline" size="sm" onClick={() => fetchInv(true)} className="border-border">
         <RefreshCw className="mr-1.5 h-3 w-3" />{t("inventory.retry")}
       </Button>
     </div>
@@ -500,7 +482,7 @@ function InventoryTab({
     <div className="space-y-4 p-3">
       <div className="flex items-center justify-between px-1">
         <p className="text-xs text-muted-foreground">{total} item · {tradable.length} {t("inventory.tradable")}</p>
-        <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => { loadedFor.current = null; void fetchInv() }}>
+        <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => fetchInv(true)}>
           <RefreshCw className="mr-1 h-3 w-3" />{t("inventory.retry")}
         </Button>
       </div>

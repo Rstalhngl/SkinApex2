@@ -14,6 +14,9 @@ function getPool(): Pool {
       connectionString: process.env.DATABASE_URL,
       max: 10,
       idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+      statement_timeout: 12_000,
+      query_timeout: 12_000,
     })
   }
   return pool
