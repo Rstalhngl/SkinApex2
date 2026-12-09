@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { SiteHeader } from "@/components/site-header"
 import { CategoryNav } from "@/components/category-nav"
+import { HomeScreen } from "@/components/home-screen"
 import { LiveTicker } from "@/components/live-ticker"
 import { SiteFooter } from "@/components/site-footer"
 import { FilterSidebar, type Filters, FLOAT_FILTER_MAX, FLOAT_FILTER_MIN, PRICE_FILTER_MAX } from "@/components/filter-sidebar"
@@ -31,6 +32,7 @@ const DEFAULT_FILTERS: Filters = {
   sort: "all",
   st: false,
   sv: false,
+  normal: false,
   exterior: "all",
   category: null,
   weapon: null,
@@ -125,6 +127,7 @@ export function Marketplace() {
   }, [])
 
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
+  const [screen, setScreen] = useState<"home" | "market">("home")
   const [myListingsOnly, setMyListingsOnly] = useState(false)
   const [search, setSearch] = useState("")
   const typedSearch = useTypedSearchPlaceholder(search.trim().length === 0)
@@ -164,8 +167,14 @@ export function Marketplace() {
     if (filters.category) list = list.filter((s) => categoryOf(s.type) === filters.category)
     if (filters.weapon) list = list.filter((s) => s.type === filters.weapon)
     if (filters.rarity) list = list.filter((s) => s.rarity === filters.rarity)
-    if (filters.st) list = list.filter((s) => s.isST)
-    if (filters.sv) list = list.filter((s) => s.isSV)
+    if (filters.st || filters.sv || filters.normal) {
+      list = list.filter(
+        (s) =>
+          (filters.st && s.isST) ||
+          (filters.sv && s.isSV) ||
+          (filters.normal && !s.isST && !s.isSV),
+      )
+    }
     if (filters.exterior !== "all") list = list.filter((s) => s.exterior === filters.exterior)
     if (filters.priceMin > 0 || filters.priceMax < PRICE_FILTER_MAX) {
       list = list.filter((s) => s.price >= filters.priceMin && s.price <= filters.priceMax)
@@ -197,7 +206,7 @@ export function Marketplace() {
   const hasMore = visibleCount < visible.length
 
   const activeFilters =
-    filters.st || filters.sv || filters.exterior !== "all" ||
+    filters.st || filters.sv || filters.normal || filters.exterior !== "all" ||
     !!filters.category || !!filters.weapon || !!filters.rarity ||
     filters.priceMin > 0 || filters.priceMax < PRICE_FILTER_MAX ||
     isFloatFilterActive(filters.floatMin, filters.floatMax) || !!search
@@ -223,7 +232,7 @@ export function Marketplace() {
       <LiveTicker />
       <div ref={stickyRef} className="sticky top-0 z-50">
         <SiteHeader
-          onResetFilters={() => { resetFilters(); setMyListingsOnly(false) }}
+          onResetFilters={() => { resetFilters(); setMyListingsOnly(false); setScreen("home") }}
           onShowMyListings={() => {
             if (!steamProfile?.steamId) {
               toast.error(t("offer.loginRequired"))
@@ -237,6 +246,7 @@ export function Marketplace() {
           category={filters.category}
           weapon={filters.weapon}
           onChange={(next) => {
+            setScreen("market")
             setFilters((current) => ({ ...current, category: next.category, weapon: next.weapon }))
             if (next.query !== undefined) setSearch(next.query)
             setVisibleCount(PAGE_SIZE)
@@ -244,7 +254,21 @@ export function Marketplace() {
         />
       </div>
 
-      <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 md:grid-cols-[240px_1fr] md:px-10">
+      {screen === "home" ? (
+        <HomeScreen
+          listings={allSkins}
+          onBrowse={() => setScreen("market")}
+          onOpenListing={(skin) => {
+            setScreen("market")
+            setInspecting(skin)
+          }}
+          onSell={() => {
+            setScreen("market")
+            openListFromEmpty()
+          }}
+        />
+      ) : (
+      <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 md:grid-cols-[260px_1fr] md:px-10">
         <aside className="hidden md:block">
           <div
             className="scrollbar-skinapex sticky overflow-y-auto rounded-xl border border-border bg-card p-4"
@@ -252,7 +276,8 @@ export function Marketplace() {
           >
             <FilterSidebar
               filters={filters}
-              listedItems={allSkins}
+              search={search}
+              onSearch={(value) => { setSearch(value); setVisibleCount(PAGE_SIZE) }}
               onChange={(f) => { setFilters(f); setVisibleCount(PAGE_SIZE) }}
               onReset={resetFilters}
             />
@@ -306,7 +331,8 @@ export function Marketplace() {
                 <div className="scrollbar-skinapex mt-6 max-h-[calc(100vh-7rem)] overflow-y-auto pr-1">
                   <FilterSidebar
                     filters={filters}
-                    listedItems={allSkins}
+                    search={search}
+                    onSearch={(value) => { setSearch(value); setVisibleCount(PAGE_SIZE) }}
                     onChange={(f) => { setFilters(f); setVisibleCount(PAGE_SIZE) }}
                     onReset={resetFilters}
                   />
@@ -330,6 +356,9 @@ export function Marketplace() {
                   {t(`category.${filters.category}`)}
                   {filters.weapon ? ` · ${filters.weapon}` : ""}
                 </span>
+              )}
+              {filters.normal && (
+                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-foreground">{t("filter.normal")}</span>
               )}
               {filters.st && (
                 <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-stattrak">StatTrak</span>
@@ -404,6 +433,7 @@ export function Marketplace() {
           )}
         </div>
       </div>
+      )}
 
       <InspectDialog skin={inspecting} onClose={() => setInspecting(null)} />
       <SellDialog skin={selling} onClose={() => setSelling(null)} />

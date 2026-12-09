@@ -28,3 +28,11 @@ export function skinFloorPrice(weapon: string, skin: CatalogSkin): number | null
   }
   return null
 }
+
+/** Price used to order the category row. A phase with no own quote uses its finish family floor. */
+export function skinQuotePrice(weapon: string, skin: CatalogSkin): number | null {
+  const own = skinFloorPrice(weapon, skin)
+  if (own != null) return own
+  if (!skin.phase) return null
+  return getMarketFloorPriceTry(`${weapon} | ${skin.pattern}`)
+}

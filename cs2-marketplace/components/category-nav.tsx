@@ -12,8 +12,8 @@ import {
   compareSkinPrice,
   loadWeaponCatalog,
   phaseRank,
-  skinFloorPrice,
   skinLabel,
+  skinQuotePrice,
   type WeaponCatalogEntry,
 } from "@/lib/weapon-catalog"
 import { cn } from "@/lib/utils"
@@ -153,7 +153,10 @@ function WeaponPanel({
   const [canNext, setCanNext] = useState(false)
   const [catalog, setCatalog] = useState<Record<string, WeaponCatalogEntry> | null>(null)
 
-  const weapons = [...WEAPONS_BY_CATEGORY[categoryKey]].sort((a, b) => a.localeCompare(b, "en"))
+  const weapons = useMemo(
+    () => [...WEAPONS_BY_CATEGORY[categoryKey]].sort((a, b) => a.localeCompare(b, "en")),
+    [categoryKey],
+  )
   const weaponEntry = selectedWeapon ? catalog?.[selectedWeapon] : undefined
 
   useEffect(() => {
@@ -168,25 +171,31 @@ function WeaponPanel({
     }
   }, [])
 
-  const skins = useMemo(() => {
-    if (!selectedWeapon || !weaponEntry) return []
-    return weaponEntry.skins
-      .map((skin) => ({ skin, price: priceRevision >= 0 ? skinFloorPrice(selectedWeapon, skin) : null }))
-      .sort(
-        (a, b) =>
-          compareSkinPrice(a.price, b.price) ||
-          phaseRank(b.skin.phase) - phaseRank(a.skin.phase) ||
-          skinLabel(a.skin).localeCompare(skinLabel(b.skin)),
-      )
-  }, [selectedWeapon, weaponEntry, priceRevision])
+  const rows = useMemo(() => {
+    const names = selectedWeapon ? [selectedWeapon] : weapons
+    const list = names.flatMap((weapon) => {
+      const entry = catalog?.[weapon]
+      if (!entry) return []
+      return entry.skins.map((skin) => ({
+        weapon,
+        skin,
+        price: priceRevision >= 0 ? skinQuotePrice(weapon, skin) : null,
+      }))
+    })
+    list.sort(
+      (a, b) =>
+        compareSkinPrice(a.price, b.price) ||
+        phaseRank(b.skin.phase) - phaseRank(a.skin.phase) ||
+        a.weapon.localeCompare(b.weapon) ||
+        skinLabel(a.skin).localeCompare(skinLabel(b.skin)),
+    )
+    return list
+  }, [catalog, priceRevision, selectedWeapon, weapons])
 
   const silhouette =
     (selectedWeapon && (weaponEntry?.base || weaponEntry?.skins[0]?.image || WEAPON_COVERS[selectedWeapon]?.image)) ||
     CATEGORY_ICON[categoryKey]
   const viewTitle = selectedWeapon ? shortWeaponName(selectedWeapon) : label
-
-  const typeImage = (name: string) =>
-    catalog?.[name]?.base || WEAPON_COVERS[name]?.image || CATEGORY_ICON[categoryKey]
 
   useEffect(() => {
     const row = typesRef.current
@@ -213,7 +222,7 @@ function WeaponPanel({
       el.removeEventListener("scroll", update)
       observer.disconnect()
     }
-  }, [categoryKey, selectedWeapon, skins.length])
+  }, [categoryKey, selectedWeapon, rows.length])
 
   const scrollBy = (direction: number) => {
     scrollerRef.current?.scrollBy({ left: direction * 340, behavior: "smooth" })
@@ -274,61 +283,44 @@ function WeaponPanel({
               className={cn("absolute inset-x-4 bottom-3 top-14 h-auto w-[calc(100%-2rem)]", SILHOUETTE)}
             />
           </button>
-          {selectedWeapon
-            ? skins.map(({ skin, price }) => {
-                const name = skinLabel(skin)
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => onSkin(selectedWeapon, name)}
-                    title={name}
-                    className="group relative h-[214px] w-[210px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={skin.image}
-                      alt=""
-                      referrerPolicy="no-referrer"
-                      className="absolute inset-x-3 top-3 h-[108px] w-[calc(100%-1.5rem)] object-contain transition-transform duration-200 group-hover:scale-105"
-                    />
-                    <span
-                      className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-8"
-                      style={{ background: `linear-gradient(to top, ${skin.color}99 0%, ${skin.color}22 42%, transparent 100%)` }}
-                    >
-                      <span className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-white">{name}</span>
-                      {price != null && (
-                        <span className="mt-1 block text-[11px] leading-4 text-white/70">
-                          {t("nav.fromPrice", { price: formatCompactPrice(price) })}
-                        </span>
-                      )}
+          {rows.map(({ weapon, skin, price }) => {
+            const name = skinLabel(skin)
+            return (
+              <button
+                key={`${weapon}-${name}`}
+                type="button"
+                data-finish-card
+                title={`${weapon} | ${name}`}
+                onClick={() => onSkin(weapon, name)}
+                className="group relative h-[196px] w-[176px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={skin.image}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-x-2 top-2 h-[108px] w-[calc(100%-1rem)] object-contain transition-transform duration-200 group-hover:scale-105"
+                />
+                <span
+                  className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-8"
+                  style={{ background: `linear-gradient(to top, ${skin.color}99 0%, ${skin.color}22 42%, transparent 100%)` }}
+                >
+                  {!selectedWeapon && (
+                    <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-white/60">
+                      {shortWeaponName(weapon)}
                     </span>
-                  </button>
-                )
-              })
-            : weapons.map((name) => (
-            <button
-              key={name}
-              type="button"
-              data-type-card="silhouette"
-              onClick={() => onWeapon(name)}
-              className="group relative h-[214px] w-[168px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={typeImage(name)}
-                alt=""
-                referrerPolicy="no-referrer"
-                className={cn(
-                  "absolute inset-x-4 bottom-14 top-4 h-auto w-[calc(100%-2rem)] transition-transform duration-200 group-hover:scale-105",
-                  SILHOUETTE,
-                )}
-              />
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0c1018] via-[#0c1018]/80 to-transparent px-3 pb-3 pt-8">
-                <span className="line-clamp-2 text-sm font-semibold leading-5 text-white">{shortWeaponName(name)}</span>
-              </span>
-            </button>
-          ))}
+                  )}
+                  <span className="line-clamp-2 text-sm font-semibold leading-5 text-white">{name}</span>
+                  {price != null && (
+                    <span className="mt-0.5 block truncate text-[11px] text-white/70">
+                      {t("nav.fromPrice", { price: formatCompactPrice(price) })}
+                    </span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
         </div>
         {canPrev && (
           <>
