@@ -21,6 +21,7 @@ import { useI18n } from "@/lib/i18n"
 import { cancelListing, getActiveListings, subscribeListings, syncListings, type Listing } from "@/lib/listings"
 import { ListingSortControl } from "@/components/listing-sort-control"
 import { SearchBarIcon, searchBarIconBoxClass } from "@/components/search-bar-icons"
+import { useTypedSearchPlaceholder } from "@/components/search-placeholder"
 import { useMarket } from "@/components/market-provider"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -125,6 +126,7 @@ export function Marketplace() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
   const [myListingsOnly, setMyListingsOnly] = useState(false)
   const [search, setSearch] = useState("")
+  const typedSearch = useTypedSearchPlaceholder(search.trim().length === 0)
   const [inspecting, setInspecting] = useState<Skin | null>(null)
   const [selling, setSelling] = useState<Skin | null>(null)
   const [offering, setOffering] = useState<Skin | null>(null)
@@ -236,10 +238,17 @@ export function Marketplace() {
               <div className={cn(searchBarIconBoxClass, "absolute left-2.5 top-2 z-10 pointer-events-none")}>
                 <SearchBarIcon />
               </div>
+              {!search && (
+                <span className="pointer-events-none absolute left-[3.25rem] right-[10.75rem] top-1/2 z-10 flex -translate-y-1/2 items-center truncate text-base text-muted-foreground md:text-sm">
+                  <span className="truncate">{typedSearch}</span>
+                  <span className="ml-px inline-block h-[1.05em] w-px shrink-0 animate-pulse bg-muted-foreground/80" aria-hidden />
+                </span>
+              )}
               <Input
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setVisibleCount(PAGE_SIZE) }}
-                placeholder={t("search.placeholder")}
+                placeholder=""
+                aria-label={t("search.placeholder")}
                 className="h-12 border-border bg-card pl-[3.25rem] pr-[10.5rem] text-base text-foreground placeholder:text-muted-foreground"
               />
               <ListingSortControl

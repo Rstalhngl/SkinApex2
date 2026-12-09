@@ -1,3 +1,6 @@
+/** Platform fee taken from each sale. */
+export const PLATFORM_COMMISSION = 0.04
+
 /** Round a lira amount to kuruş. */
 export function roundMoney(value: number): number {
   return Math.round(value * 100) / 100

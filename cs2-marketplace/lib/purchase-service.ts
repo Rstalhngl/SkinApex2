@@ -18,7 +18,7 @@ import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
 import { verifyAssetOwnership } from "@/lib/steam-inventory"
 import { buildSaleTradeFields } from "@/lib/trade-delivery-service"
 import { isTradeBotEnabled } from "@/lib/trade-bot-config"
-import { netAfterCommission } from "@/lib/money"
+import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
 import { publishPurchaseEvents, publishUserChannel } from "@/lib/ws-publish"
 import { isDbEnabled, withTransaction } from "@/lib/db"
 
@@ -168,7 +168,7 @@ function buildSaleRecord(
   chargeAmount: number,
   soldAt: number,
 ): Sale {
-  const netToSeller = netAfterCommission(chargeAmount, listing.commissionRate)
+  const netToSeller = netAfterCommission(chargeAmount, PLATFORM_COMMISSION)
   return {
     id: `sale-${saleId}`,
     listingId: listing.id,
@@ -220,7 +220,7 @@ async function completePurchasePg(
       }
 
       const soldAt = Date.now()
-      const netToSeller = netAfterCommission(chargeAmount, listing.commissionRate)
+      const netToSeller = netAfterCommission(chargeAmount, PLATFORM_COMMISSION)
       const updatedListing: Listing = {
         ...listing,
         status: "sold",
@@ -301,7 +301,7 @@ async function completeBatchPurchasePg(
       const updatedListings: Listing[] = []
 
       for (const { listing, charge } of resolved) {
-        const netToSeller = netAfterCommission(charge, listing.commissionRate)
+        const netToSeller = netAfterCommission(charge, PLATFORM_COMMISSION)
         const updatedListing: Listing = {
           ...listing,
           status: "sold",
@@ -380,7 +380,7 @@ export async function completePurchase(
     }
 
     const soldAt = Date.now()
-    const netToSeller = netAfterCommission(chargeAmount, listing.commissionRate)
+    const netToSeller = netAfterCommission(chargeAmount, PLATFORM_COMMISSION)
     const updatedListing: Listing = {
       ...listing,
       status: "sold",
@@ -472,7 +472,7 @@ export async function completeBatchPurchase(
 
     try {
       for (const { idx, listing, charge } of resolved) {
-        const netToSeller = netAfterCommission(charge, listing.commissionRate)
+        const netToSeller = netAfterCommission(charge, PLATFORM_COMMISSION)
         const updatedListing: Listing = {
           ...listing,
           status: "sold",

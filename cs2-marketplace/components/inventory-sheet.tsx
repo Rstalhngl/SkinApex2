@@ -37,7 +37,7 @@ import { useI18n } from "@/lib/i18n"
 import { useCurrency } from "@/lib/currency"
 import { formatTryAmount } from "@/lib/display-fx"
 import { getMarketReferencePriceTry } from "@/lib/cs2-api"
-import { netAfterCommission } from "@/lib/money"
+import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
 import { formatPrice } from "@/lib/skins"
 import { createListingWithError } from "@/lib/listings"
 import { listingErrorMessage } from "@/lib/listing-errors"
@@ -49,7 +49,7 @@ import { cn } from "@/lib/utils"
 import { fetchOwnInventory } from "@/lib/inventory-client"
 import type { InventoryItem } from "@/lib/inventory-types"
 
-const COMMISSION = 0.07
+const COMMISSION = PLATFORM_COMMISSION
 const STEAM_IMG_BASE = "https://community.akamai.steamstatic.com/economy/image/"
 const INV_PAGE_SIZE = 48
 

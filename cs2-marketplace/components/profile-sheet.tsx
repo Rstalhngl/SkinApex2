@@ -10,7 +10,7 @@ import {
   subscribeListings, syncListings, updateListingPrice, type Listing,
 } from "@/lib/listings"
 
-const COMMISSION_RATE = 0.07  // 7% platform commission
+const COMMISSION_RATE = PLATFORM_COMMISSION
 const INV_PAGE_SIZE = 48
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -30,7 +30,7 @@ import { OrdersPanel } from "@/components/orders-panel"
 import { formatPrice, steamProfileUrl } from "@/lib/skins"
 import { formatTryAmount } from "@/lib/display-fx"
 import { getMarketReferencePriceTry } from "@/lib/cs2-api"
-import { netAfterCommission } from "@/lib/money"
+import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
 import { useCurrency } from "@/lib/currency"
 import { usableSteamName } from "@/lib/steam-name"
 import { listingErrorMessage } from "@/lib/listing-errors"
@@ -649,7 +649,7 @@ function ListingDialog({
               <span className="shrink-0 font-semibold text-foreground">{fmt(priceNum)}</span>
             </div>
             <div className="flex justify-between gap-3">
-              <span className="min-w-0 text-muted-foreground">Platform Komisyonu (%7)</span>
+              <span className="min-w-0 text-muted-foreground">Platform Komisyonu (%4)</span>
               <span className="shrink-0 text-destructive">-{fmt(commission)}</span>
             </div>
             <div className="mt-1 flex justify-between gap-3 border-t border-border pt-1">
