@@ -23,6 +23,10 @@ const NAV_CATEGORIES: CategoryKey[] = [
 
 const CATEGORY_ICON = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.icon])) as Record<CategoryKey, string>
 
+function shortWeaponName(name: string): string {
+  return name.replace(/ Knife$/, "").replace(/ Gloves$/, "")
+}
+
 export function CategoryNav({
   category,
   weapon,
@@ -122,9 +126,8 @@ function WeaponPanel({
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)
 
-  const weapons = [...WEAPONS_BY_CATEGORY[categoryKey]]
-    .filter((name) => WEAPON_COVERS[name])
-    .sort((a, b) => a.localeCompare(b, "en"))
+  const weapons = [...WEAPONS_BY_CATEGORY[categoryKey]].sort((a, b) => a.localeCompare(b, "en"))
+  const cards = weapons.filter((name) => WEAPON_COVERS[name])
 
   useEffect(() => {
     const el = scrollerRef.current
@@ -152,6 +155,36 @@ function WeaponPanel({
       data-weapon-panel
       className="absolute left-0 right-0 top-full z-40 border-b border-border bg-[#0c1018] shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
     >
+      {weapons.length > 0 && (
+        <div
+          data-weapon-types
+          className="flex gap-4 overflow-x-auto border-b border-white/10 px-4 py-2.5 [scrollbar-width:none] md:px-[4%] [&::-webkit-scrollbar]:hidden"
+        >
+          <button
+            type="button"
+            onClick={onAll}
+            className={cn(
+              "shrink-0 text-sm transition-colors",
+              selectedWeapon == null ? "font-semibold text-white" : "text-white/55 hover:text-white",
+            )}
+          >
+            {t("nav.all")}
+          </button>
+          {weapons.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onWeapon(name)}
+              className={cn(
+                "shrink-0 text-sm transition-colors",
+                selectedWeapon === name ? "font-semibold text-white" : "text-white/55 hover:text-white",
+              )}
+            >
+              {shortWeaponName(name)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="relative">
         <div
           ref={scrollerRef}
@@ -174,7 +207,7 @@ function WeaponPanel({
               <span className="block text-xs text-white/60">{t("nav.viewAll")}</span>
             </span>
           </button>
-          {weapons.map((name) => {
+          {cards.map((name) => {
             const cover = WEAPON_COVERS[name]
             const hash = `${name} | ${cover.skin}`
             const floor = priceRevision >= 0 ? getMarketFloorPriceTry(hash) : null
