@@ -286,6 +286,37 @@
     inset 0 1px 0 color-mix(in srgb, white 25%, transparent);
 }
 
+/* Tailwind resets buttons to the arrow cursor. Clickable controls use the hand. */
+button:not(:disabled),
+input[type="button"]:not(:disabled),
+input[type="submit"]:not(:disabled),
+input[type="reset"]:not(:disabled),
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+select:not(:disabled),
+summary,
+label[for],
+a[href],
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"],
+[role="switch"],
+[role="menuitem"],
+[role="menuitemcheckbox"],
+[role="menuitemradio"],
+[role="option"]:not([data-disabled]),
+[role="checkbox"],
+[role="radio"] {
+  cursor: pointer;
+}
+
+button:disabled,
+input:disabled,
+select:disabled,
+[aria-disabled="true"],
+[data-disabled] {
+  cursor: not-allowed;
+}
+
 .dark .scroll-area-skinapex [data-slot="scroll-area-thumb"] {
   border-color: color-mix(in srgb, var(--primary) 35%, transparent);
   background: linear-gradient(180deg, #7dd3fc 0%, var(--primary) 42%, #0284c7 100%);
