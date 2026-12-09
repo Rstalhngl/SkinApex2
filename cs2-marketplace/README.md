@@ -68,7 +68,16 @@ This endpoint:
 
 ## Health
 
-- `GET /api/health` — config checklist (no secrets)
+`GET /api/health` returns `{ ok, database, checks[] }` without secrets. Each `checks` item is `ok`, `warning`, or `missing` (database, session, auth origins, cron, WebSocket, admin, trade bot, email, deposits, withdrawals). Use after deploy and in uptime monitoring; HTTP **503** when required production items are missing.
+
+## Payments (Paymentwall)
+
+Set `PAYMENTWALL_PROJECT_KEY` and `PAYMENTWALL_SECRET_KEY`, then implement checkout URL + pingback in:
+
+- `app/api/payments/deposit/create/route.ts`
+- `app/api/payments/webhook/route.ts`
+
+Until then, production may use `ALLOW_DEMO_DEPOSITS=true` for testing only.
 
 ## Trade bot mode
 

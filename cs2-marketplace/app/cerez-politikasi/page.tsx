@@ -111,8 +111,8 @@ export default function CerezPolitikasi() {
               6698 sayılı Kişisel Verilerin Korunması Kanunu uyarınca kişisel verilerinize ilişkin;
               bilgi alma, düzeltme, silme, işlemeye itiraz etme ve veri taşınabilirliği haklarına sahipsiniz.
               Talepleriniz için:{" "}
-              <a href="mailto:support@skinapex.net" className="text-primary hover:underline">
-                support@skinapex.net
+              <a href="mailto:abcera@skinapex.net" className="text-primary hover:underline">
+                abcera@skinapex.net
               </a>
             </p>
           </section>
@@ -121,8 +121,8 @@ export default function CerezPolitikasi() {
             <h2>7. İletişim</h2>
             <p>
               Çerez politikamıza ilişkin sorularınız için{" "}
-              <a href="mailto:support@skinapex.net" className="text-primary hover:underline">
-                support@skinapex.net
+              <a href="mailto:abcera@skinapex.net" className="text-primary hover:underline">
+                abcera@skinapex.net
               </a>{" "}
               adresine ulaşabilirsiniz.
             </p>

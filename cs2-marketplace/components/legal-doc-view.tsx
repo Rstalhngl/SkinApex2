@@ -1,6 +1,9 @@
+"use client"
+
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import type { ReactNode } from "react"
+import { useI18n } from "@/lib/i18n"
 
 function renderInline(text: string): ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g)
@@ -91,6 +94,8 @@ export function LegalDocView({
   updatedAt: string
   content: string
 }) {
+  const { t } = useI18n()
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-3xl px-4 py-12 md:px-8">
@@ -99,11 +104,13 @@ export function LegalDocView({
           className="mb-8 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Ana Sayfaya Dön
+          {t("legal.backHome")}
         </Link>
 
         <h1 className="mb-2 text-3xl font-bold text-foreground">{title}</h1>
-        <p className="mb-8 text-sm text-muted-foreground">Son güncelleme: {updatedAt}</p>
+        <p className="mb-8 text-sm text-muted-foreground">
+          {t("legal.updatedAt", { date: updatedAt })}
+        </p>
 
         <div className="space-y-4 text-sm text-muted-foreground">{renderMarkdown(content)}</div>
       </div>

@@ -39,9 +39,20 @@ const DEFAULT_FILTERS: Filters = {
 }
 
 const PAGE_SIZE = 48
-const SUPPORT_EMAIL = "abcera@skinapex.net"
+import { SUPPORT_EMAIL } from "@/lib/support-contact"
+import { apiFetch } from "@/lib/api-client"
 
-function EmptyMarketplace({ onReset, hasFilters }: { onReset: () => void; hasFilters: boolean }) {
+function EmptyMarketplace({
+  onReset,
+  hasFilters,
+  onListCta,
+  isLoggedIn,
+}: {
+  onReset: () => void
+  hasFilters: boolean
+  onListCta: () => void
+  isLoggedIn: boolean
+}) {
   const { t } = useI18n()
   return (
     <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-border bg-card py-24 text-center">
@@ -59,6 +70,13 @@ function EmptyMarketplace({ onReset, hasFilters }: { onReset: () => void; hasFil
           <p className="max-w-xs text-xs text-muted-foreground">
             {t("empty.noListingsDesc")}
           </p>
+          <Button
+            size="sm"
+            className="bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
+            onClick={onListCta}
+          >
+            {t(isLoggedIn ? "empty.cta" : "empty.ctaLogin")}
+          </Button>
         </>
       )}
     </div>
@@ -67,7 +85,27 @@ function EmptyMarketplace({ onReset, hasFilters }: { onReset: () => void; hasFil
 
 export function Marketplace() {
   const { t } = useI18n()
-  const { steamProfile, isLoadingItems } = useMarket()
+  const { steamProfile, isLoadingItems, isLoggedIn } = useMarket()
+
+  const openListFromEmpty = () => {
+    if (!isLoggedIn) {
+      void apiFetch("/api/auth/ws-token")
+        .then((r) => r.json())
+        .then((d: { token?: string }) => {
+          const origin = encodeURIComponent(window.location.origin)
+          const token = d.token ?? ""
+          window.location.href =
+            `/api/auth/steam?origin=${origin}` +
+            (token ? `&_ingress_token=${encodeURIComponent(token)}` : "")
+        })
+        .catch(() => {
+          window.location.href = `/api/auth/steam?origin=${encodeURIComponent(window.location.origin)}`
+        })
+      return
+    }
+    const el = document.querySelector<HTMLElement>("[data-inventory-trigger]")
+    el?.click()
+  }
 
   const [listings, setListings] = useState<Listing[]>(() => getActiveListings())
   const [loading, setLoading] = useState(true)
@@ -272,7 +310,12 @@ export function Marketplace() {
               {t("items.loading")}
             </div>
           ) : visible.length === 0 ? (
-            <EmptyMarketplace onReset={resetFilters} hasFilters={activeFilters} />
+            <EmptyMarketplace
+              onReset={resetFilters}
+              hasFilters={activeFilters}
+              onListCta={openListFromEmpty}
+              isLoggedIn={isLoggedIn}
+            />
           ) : (
             <>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5">

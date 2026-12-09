@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { isSession, requireSession } from "@/lib/api-auth"
 import { requireCompleteProfile } from "@/lib/profile-gate"
 import { completePurchase } from "@/lib/purchase-service"
-import { isValidTradeUrl } from "@/lib/trade-url"
+import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
 import { updateUserData } from "@/lib/user-store"
 
 export async function POST(req: Request) {
@@ -27,6 +27,9 @@ export async function POST(req: Request) {
     const buyerTradeUrl = (tradeUrl ?? "").trim()
     if (!listingId || !buyerTradeUrl || !isValidTradeUrl(buyerTradeUrl)) {
       return NextResponse.json({ error: "invalid_request" }, { status: 400 })
+    }
+    if (!tradeUrlMatchesSteamId(buyerTradeUrl, session.steamId)) {
+      return NextResponse.json({ error: "trade_url_mismatch" }, { status: 400 })
     }
 
     await updateUserData(session.steamId, { tradeUrl: buyerTradeUrl })

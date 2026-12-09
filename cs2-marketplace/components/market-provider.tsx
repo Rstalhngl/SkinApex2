@@ -35,6 +35,7 @@ import { readBalanceHidden, writeBalanceHidden } from "@/lib/wallet-visibility"
 import {
   cartFromListingIds,
   cartListingIds,
+  mergeCartListingIds,
   mergeCartSkin,
   removeCartListing,
 } from "@/lib/cart-resolver"
@@ -163,18 +164,21 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
       setProfileComplete(Boolean(userRes.profileComplete))
       setUserProfile({ firstName: d.firstName, lastName: d.lastName, email: d.email })
       if (steamId) {
-        const local = loadCartFromStorage(steamId)
+        const localCart = loadCartFromStorage(steamId)
         const serverIds = d.cartListingIds ?? []
-        if (local.length > 0) {
-          restoreCartForUser(steamId)
-        } else if (serverIds.length > 0) {
+        const mergedIds = mergeCartListingIds(cartListingIds(localCart), serverIds)
+        if (mergedIds.length > 0) {
           await syncListings()
-          const fromServer = cartFromListingIds(serverIds, getActiveListings())
-          if (fromServer.length > 0) {
-            cartRef.current = fromServer
-            setCart(fromServer)
-            saveCartToStorage(steamId, fromServer)
+          const mergedCart = cartFromListingIds(mergedIds, getActiveListings())
+          if (mergedCart.length > 0) {
+            cartRef.current = mergedCart
+            setCart(mergedCart)
+            saveCartToStorage(steamId, mergedCart)
+          } else if (localCart.length > 0) {
+            restoreCartForUser(steamId)
           }
+        } else if (localCart.length > 0) {
+          restoreCartForUser(steamId)
         }
       }
     }

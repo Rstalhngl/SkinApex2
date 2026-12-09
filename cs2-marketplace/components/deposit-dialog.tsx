@@ -34,17 +34,34 @@ export function DepositDialog({
     if (!open) return
     void fetch("/api/config")
       .then((r) => r.json())
-      .then((d: { demoDeposits?: boolean }) => setEnabled(Boolean(d.demoDeposits)))
+      .then((d: { demoDeposits?: boolean; paymentDeposits?: boolean }) =>
+        setEnabled(Boolean(d.demoDeposits || d.paymentDeposits)),
+      )
       .catch(() => setEnabled(false))
   }, [open])
 
   const handleDeposit = async () => {
     const value = Number.parseFloat(amount)
-    if (!Number.isNaN(value) && value > 0) {
-      await deposit(value)
-      onOpenChange(false)
-      setAmount("1000")
+    if (Number.isNaN(value) || value <= 0) return
+
+    const cfg = await fetch("/api/config").then((r) => r.json()).catch(() => ({}))
+    if (cfg.paymentDeposits && !cfg.demoDeposits) {
+      const res = await fetch("/api/payments/deposit/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amountTry: value }),
+        credentials: "same-origin",
+      })
+      const data = await res.json().catch(() => ({}))
+      if (data.checkoutUrl && typeof data.checkoutUrl === "string") {
+        window.location.href = data.checkoutUrl
+        return
+      }
     }
+
+    await deposit(value)
+    onOpenChange(false)
+    setAmount("1000")
   }
 
   const loading = enabled === null

@@ -1,4 +1,5 @@
 import { isDbEnabled } from "@/lib/db"
+import { isEmailEnabled } from "@/lib/email-service"
 
 const DEV_SESSION_FALLBACK = "skx-dev-secret-change-in-production"
 
@@ -16,6 +17,17 @@ export function isDemoDepositEnabled(): boolean {
   if (process.env.ALLOW_DEMO_DEPOSITS === "true") return true
   if (process.env.NODE_ENV !== "production") return true
   return false
+}
+
+export function isPaymentDepositEnabled(): boolean {
+  return !!(
+    process.env.PAYMENTWALL_PROJECT_KEY?.trim() &&
+    process.env.PAYMENTWALL_SECRET_KEY?.trim()
+  )
+}
+
+export function isRealDepositEnabled(): boolean {
+  return isPaymentDepositEnabled() || isDemoDepositEnabled()
 }
 
 /** Real IBAN payout pipeline must be wired before enabling withdraw. */
@@ -121,6 +133,44 @@ export function getProductionChecklist(): ProductionCheckItem[] {
     message: process.env.ADMIN_STEAM_IDS?.trim()
       ? "Admin Steam IDs configured"
       : "ADMIN_STEAM_IDS not set — admin panel inaccessible",
+  })
+
+  items.push({
+    id: "email",
+    status: isEmailEnabled() ? "ok" : isProd ? "warning" : "warning",
+    message: isEmailEnabled()
+      ? "Transactional email configured"
+      : "RESEND_API_KEY or EMAIL_WEBHOOK_URL not set — no user emails",
+  })
+
+  items.push({
+    id: "deposits",
+    status: isPaymentDepositEnabled()
+      ? "ok"
+      : isDemoDepositEnabled()
+        ? isProd
+          ? "warning"
+          : "ok"
+        : isProd
+          ? "missing"
+          : "warning",
+    message: isPaymentDepositEnabled()
+      ? "Paymentwall keys configured"
+      : isDemoDepositEnabled()
+        ? isProd
+          ? "Demo deposits only (ALLOW_DEMO_DEPOSITS) — not for real money"
+          : "Demo deposits enabled"
+        : isProd
+          ? "No deposit method — set Paymentwall keys or ALLOW_DEMO_DEPOSITS"
+          : "Demo deposits in dev; configure Paymentwall for production",
+  })
+
+  items.push({
+    id: "withdrawals",
+    status: isWithdrawEnabled() ? "ok" : "warning",
+    message: isWithdrawEnabled()
+      ? "Cash-out pipeline enabled (ALLOW_WITHDRAWALS)"
+      : "Withdrawals disabled — set ALLOW_WITHDRAWALS=true when ready",
   })
 
   items.push({

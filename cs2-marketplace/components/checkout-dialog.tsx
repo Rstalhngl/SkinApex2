@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { formatPrice } from "@/lib/skins"
-import { isValidTradeUrl } from "@/lib/trade-url"
+import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
 import { toast } from "sonner"
 
 export function CheckoutDialog({
@@ -29,7 +29,17 @@ export function CheckoutDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useI18n()
-  const { cart, cartTotal, wallet, tradeUrl, setTradeUrl, checkout, profileComplete, openProfileCompletion } = useMarket()
+  const {
+    cart,
+    cartTotal,
+    wallet,
+    tradeUrl,
+    setTradeUrl,
+    checkout,
+    profileComplete,
+    openProfileCompletion,
+    steamProfile,
+  } = useMarket()
   const [value, setValue] = useState(tradeUrl)
   const [mssAccepted, setMssAccepted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -42,6 +52,8 @@ export function CheckoutDialog({
   }, [open, tradeUrl])
 
   const valid = isValidTradeUrl(value)
+  const accountOk =
+    !steamProfile?.steamId || tradeUrlMatchesSteamId(value.trim(), steamProfile.steamId)
   const insufficient = cartTotal > wallet
 
   const handleConfirm = async () => {
@@ -51,6 +63,10 @@ export function CheckoutDialog({
     }
     if (!valid) {
       toast.error(t("tradeUrl.invalid"), { description: t("tradeUrl.invalidDesc") })
+      return
+    }
+    if (!accountOk) {
+      toast.error(t("tradeUrl.invalid"), { description: t("tradeUrl.accountMismatch") })
       return
     }
     if (!mssAccepted) {
@@ -107,6 +123,9 @@ export function CheckoutDialog({
               className="border-border bg-input text-foreground"
             />
             <p className="text-[11px] text-muted-foreground">{t("checkout.tradeUrlHint")}</p>
+            {value.trim() && valid && !accountOk && (
+              <p className="text-[11px] text-destructive">{t("tradeUrl.accountMismatch")}</p>
+            )}
           </div>
 
           <label className="flex items-start gap-2 text-xs text-muted-foreground">
@@ -128,7 +147,7 @@ export function CheckoutDialog({
         <DialogFooter>
           <Button
             onClick={handleConfirm}
-            disabled={!valid || insufficient || submitting || cart.length === 0 || !mssAccepted}
+            disabled={!valid || !accountOk || insufficient || submitting || cart.length === 0 || !mssAccepted}
             className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
           >
             {submitting ? t("checkout.processing") : t("checkout.confirm")}

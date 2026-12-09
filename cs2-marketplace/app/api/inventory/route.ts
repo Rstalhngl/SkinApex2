@@ -29,6 +29,9 @@ type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
 const invResponseCache = new Map<string, InvCacheEntry>()
 const inflightBySteamId = new Map<string, Promise<{ items: InventoryItem[]; total: number }>>()
 const lastSteamFetchAt = new Map<string, number>()
+const refreshBurstByUser = new Map<string, { count: number; resetAt: number }>()
+const REFRESH_BURST_MAX = 5
+const REFRESH_BURST_WINDOW_MS = 60_000
 
 function memoryEntryFromSnapshot(snap: InventorySnapshot): InvCacheEntry {
   return { items: snap.items, total: snap.total, at: snap.fetchedAt }
@@ -223,6 +226,27 @@ export async function GET(request: NextRequest) {
   }
 
   const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1"
+
+  if (forceRefresh) {
+    const now = Date.now()
+    let burst = refreshBurstByUser.get(steamId)
+    if (!burst || now > burst.resetAt) {
+      burst = { count: 0, resetAt: now + REFRESH_BURST_WINDOW_MS }
+    }
+    burst.count++
+    refreshBurstByUser.set(steamId, burst)
+    if (burst.count > REFRESH_BURST_MAX) {
+      return NextResponse.json(
+        {
+          error: "rate_limited",
+          retryAfterSeconds: Math.ceil((burst.resetAt - now) / 1000),
+          items: [],
+        },
+        { status: 429 },
+      )
+    }
+  }
+
   let cached = invResponseCache.get(steamId)
   if (!cached) {
     const snap = await getInventorySnapshot(steamId)

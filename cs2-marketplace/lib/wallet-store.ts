@@ -160,6 +160,25 @@ export async function getWalletBalances(steamId: string): Promise<WalletBalances
   }
 }
 
+export async function hasWalletTransaction(
+  steamId: string,
+  type: WalletTxType,
+  refId: string,
+): Promise<boolean> {
+  if (isDbEnabled()) {
+    const res = await query<{ one: number }>(
+      `SELECT 1 AS one FROM wallet_transactions
+       WHERE steam_id = $1 AND type = $2 AND ref_id = $3 LIMIT 1`,
+      [steamId, type, refId],
+    )
+    return res.rows.length > 0
+  }
+  const store = await readStoreJson()
+  return store.transactions.some(
+    (tx) => tx.steamId === steamId && tx.type === type && tx.refId === refId,
+  )
+}
+
 export async function getWalletBalance(steamId: string): Promise<number> {
   const b = await getWalletBalances(steamId)
   return b.balance

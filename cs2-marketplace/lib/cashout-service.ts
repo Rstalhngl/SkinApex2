@@ -14,6 +14,7 @@ import {
 } from "@/lib/wallet-store"
 import { createWithdrawalRequest, getDailyWithdrawnTotal } from "@/lib/withdraw-store"
 import { notifyAdmins } from "@/lib/admin-service"
+import { addUserNotification } from "@/lib/notifications-store"
 
 export type CashoutError =
   | "withdraw_disabled"
@@ -110,6 +111,12 @@ export async function requestCashout(input: CashoutRequestInput): Promise<Cashou
     })
     await notifyAdmins(
       `Yeni para çekme talebi: ${amount} TL — ${maskIban(iban)} (${input.steamId})`,
+      { saleId: request.id },
+    )
+    await addUserNotification(
+      input.steamId,
+      "item_sold",
+      `Para çekme talebiniz alındı: ${amount} TL — ${maskIban(iban)}. İnceleme sonrası işleme alınır.`,
       { saleId: request.id },
     )
     return { ok: true, requestId: request.id, maskedIban: maskIban(iban) }

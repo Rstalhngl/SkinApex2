@@ -28,4 +28,4 @@ Dolandırıcılık, sahte ilan, sistem açıklarından faydalanma veya benzeri i
 
 ## 7. İletişim
 
-support@skinapex.net
+abcera@skinapex.net

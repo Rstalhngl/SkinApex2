@@ -546,7 +546,11 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
     <>
       {/* ── Sheet ────────────────────────────────────────────────────────── */}
       <Sheet open={open} onOpenChange={setOpen}>
-        {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
+        {trigger && (
+          <SheetTrigger asChild data-inventory-trigger>
+            {trigger}
+          </SheetTrigger>
+        )}
 
         <SheetContent
           className="flex h-full w-full flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-2xl"

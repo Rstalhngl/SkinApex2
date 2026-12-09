@@ -1,15 +1,13 @@
 import type { Metadata } from "next"
 import { LegalDocView } from "@/components/legal-doc-view"
-import { readLegalDoc } from "@/lib/legal-docs"
+import { loadLegalPage } from "@/lib/legal-page-props"
 
 export const metadata: Metadata = {
-  title: "Mesafeli Satış Sözleşmesi — SkinApex",
-  description: "SkinApex mesafeli satış sözleşmesi (MSS).",
+  title: "Distance Sales Agreement — SkinApex",
+  description: "SkinApex distance sales contract.",
 }
 
-export default async function MesafeliSatisPage() {
-  const content = await readLegalDoc("mesafeli-satis-sozlesmesi")
-  return (
-    <LegalDocView title="Mesafeli Satış Sözleşmesi (MSS)" updatedAt="Haziran 2025" content={content} />
-  )
+export default async function Page() {
+  const props = await loadLegalPage("mesafeli-satis-sozlesmesi")
+  return <LegalDocView {...props} />
 }

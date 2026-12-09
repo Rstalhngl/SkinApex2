@@ -52,7 +52,7 @@ Nakit çekim taleplerinde, kullanıcının beyan ettiği ad-soyad ile IBAN sahib
 
 ## 8. KVKK haklarınız
 
-KVKK md. 11 kapsamında; verilerinize erişim, düzeltme, silme, işlemeye itiraz ve veri taşınabilirliği taleplerinizi **support@skinapex.net** adresine iletebilirsiniz.
+KVKK md. 11 kapsamında; verilerinize erişim, düzeltme, silme, işlemeye itiraz ve veri taşınabilirliği taleplerinizi **abcera@skinapex.net** adresine iletebilirsiniz.
 
 ## 9. Güvenlik
 

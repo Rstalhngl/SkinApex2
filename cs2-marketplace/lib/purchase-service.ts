@@ -6,7 +6,13 @@ import { withStoreLock } from "@/lib/data-lock"
 import { rejectPendingOffersForListing } from "@/lib/offer-cleanup"
 import { readListingsStore, writeListingsStore } from "@/lib/listings-store"
 import { patchSale, readSalesStore, writeSalesStore } from "@/lib/sales-store"
-import { debitForPurchase, creditWallet, getWalletBalance, type WalletTxType } from "@/lib/wallet-store"
+import {
+  debitForPurchase,
+  creditWallet,
+  getWalletBalance,
+  hasWalletTransaction,
+  type WalletTxType,
+} from "@/lib/wallet-store"
 import { addUserNotification } from "@/lib/notifications-store"
 import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
 import { verifyAssetOwnership } from "@/lib/steam-inventory"
@@ -527,6 +533,9 @@ export async function refundDisputedSale(sale: Sale): Promise<void> {
 }
 
 export async function refundExpiredSale(sale: Sale): Promise<void> {
+  const already = await hasWalletTransaction(sale.buyerId, "refund", sale.id)
+  if (already) return
+
   await creditWallet(sale.buyerId, sale.priceTry, "refund", sale.id, "Teslimat süresi doldu")
   await addUserNotification(
     sale.buyerId,

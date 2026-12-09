@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { LOCALE_EXTRAS } from "@/lib/locale-extras"
+import { LANG_COOKIE } from "@/lib/lang-cookie"
 
 export type Lang = "en" | "tr" | "de" | "ru" | "pl" | "pt" | "es" | "fr" | "zh"
 
@@ -63,6 +64,10 @@ const en: Dict = {
   "empty.title": "No listed items match the selected parameters.",
   "empty.noListings": "No listings yet",
   "empty.noListingsDesc": "Be the first to list! Open your profile and list an item from your Steam inventory.",
+  "empty.cta": "List from inventory",
+  "empty.ctaLogin": "Sign in with Steam to list",
+  "legal.backHome": "Back to home",
+  "legal.updatedAt": "Last updated: {date}",
   "empty.reset": "Reset filters",
 
   // Filters
@@ -545,6 +550,10 @@ const tr: Dict = {
   "empty.title": "Seçilen parametrelerle eşleşen ilan bulunamadı.",
   "empty.noListings": "Henüz ilan yok",
   "empty.noListingsDesc": "İlk ilanı sen aç! Steam envanterinden bir ürünü profilinden listeleyebilirsin.",
+  "empty.cta": "Envanterden ilan ver",
+  "empty.ctaLogin": "İlan vermek için Steam ile giriş yap",
+  "legal.backHome": "Ana sayfaya dön",
+  "legal.updatedAt": "Son güncelleme: {date}",
   "empty.reset": "Filtreleri sıfırla",
 
   "filter.priceRange": "Fiyat Aralığı",
@@ -1003,6 +1012,12 @@ const de: Dict = {
   "results.clearAll": "Alle löschen",
   "empty.title": "Keine gelisteten Artikel entsprechen den gewählten Parametern.",
   "empty.reset": "Filter zurücksetzen",
+  "empty.noListings": "Noch keine Angebote",
+  "empty.noListingsDesc": "Seien Sie der Erste — listen Sie ein Item aus Ihrem Steam-Inventar.",
+  "empty.cta": "Aus Inventar listen",
+  "empty.ctaLogin": "Mit Steam anmelden zum Listen",
+  "legal.backHome": "Zur Startseite",
+  "legal.updatedAt": "Zuletzt aktualisiert: {date}",
 
   "filter.title": "Marktfilter",
   "filter.sortBy": "Angebote sortieren nach",
@@ -1104,6 +1119,12 @@ const ru: Dict = {
   "results.clearAll": "Очистить всё",
   "empty.title": "Нет предметов, соответствующих выбранным параметрам.",
   "empty.reset": "Сбросить фильтры",
+  "empty.noListings": "Пока нет объявлений",
+  "empty.noListingsDesc": "Разместите первое — выберите предмет из Steam-инвентаря.",
+  "empty.cta": "Выставить из инвентаря",
+  "empty.ctaLogin": "Войти через Steam",
+  "legal.backHome": "На главную",
+  "legal.updatedAt": "Обновлено: {date}",
 
   "filter.title": "Фильтры рынка",
   "filter.sortBy": "Сортировать по",
@@ -1205,6 +1226,12 @@ const pl: Dict = {
   "results.clearAll": "Wyczyść wszystko",
   "empty.title": "Brak ofert pasujących do wybranych parametrów.",
   "empty.reset": "Resetuj filtry",
+  "empty.noListings": "Brak ofert",
+  "empty.noListingsDesc": "Bądź pierwszy — wystaw przedmiot ze Steam.",
+  "empty.cta": "Wystaw z ekwipunku",
+  "empty.ctaLogin": "Zaloguj przez Steam",
+  "legal.backHome": "Strona główna",
+  "legal.updatedAt": "Ostatnia aktualizacja: {date}",
 
   "filter.title": "Filtry rynku",
   "filter.sortBy": "Sortuj oferty według",
@@ -1306,6 +1333,12 @@ const pt: Dict = {
   "results.clearAll": "Limpar tudo",
   "empty.title": "Nenhum item listado corresponde aos parâmetros selecionados.",
   "empty.reset": "Redefinir filtros",
+  "empty.noListings": "Ainda não há anúncios",
+  "empty.noListingsDesc": "Seja o primeiro — liste um item do inventário Steam.",
+  "empty.cta": "Listar do inventário",
+  "empty.ctaLogin": "Entrar com Steam",
+  "legal.backHome": "Voltar ao início",
+  "legal.updatedAt": "Última atualização: {date}",
 
   "filter.title": "Filtros do mercado",
   "filter.sortBy": "Ordenar anúncios por",
@@ -1407,6 +1440,12 @@ const es: Dict = {
   "results.clearAll": "Borrar todo",
   "empty.title": "Ningún artículo coincide con los parámetros seleccionados.",
   "empty.reset": "Restablecer filtros",
+  "empty.noListings": "Aún no hay anuncios",
+  "empty.noListingsDesc": "Sé el primero — publica un objeto del inventario de Steam.",
+  "empty.cta": "Publicar desde inventario",
+  "empty.ctaLogin": "Iniciar sesión con Steam",
+  "legal.backHome": "Volver al inicio",
+  "legal.updatedAt": "Última actualización: {date}",
 
   "filter.title": "Filtros del mercado",
   "filter.sortBy": "Ordenar anuncios por",
@@ -1508,6 +1547,12 @@ const fr: Dict = {
   "results.clearAll": "Tout effacer",
   "empty.title": "Aucun objet ne correspond aux paramètres sélectionnés.",
   "empty.reset": "Réinitialiser les filtres",
+  "empty.noListings": "Pas encore d'annonces",
+  "empty.noListingsDesc": "Soyez le premier — listez un objet depuis l'inventaire Steam.",
+  "empty.cta": "Lister depuis l'inventaire",
+  "empty.ctaLogin": "Connexion Steam",
+  "legal.backHome": "Retour à l'accueil",
+  "legal.updatedAt": "Dernière mise à jour : {date}",
 
   "filter.title": "Filtres du marché",
   "filter.sortBy": "Trier les annonces par",
@@ -1609,6 +1654,12 @@ const zh: Dict = {
   "results.clearAll": "全部清除",
   "empty.title": "没有符合所选条件的上架物品。",
   "empty.reset": "重置筛选",
+  "empty.noListings": "暂无上架",
+  "empty.noListingsDesc": "成为第一个卖家——从 Steam 库存上架物品。",
+  "empty.cta": "从库存上架",
+  "empty.ctaLogin": "使用 Steam 登录后上架",
+  "legal.backHome": "返回首页",
+  "legal.updatedAt": "最后更新：{date}",
 
   "filter.title": "市场筛选",
   "filter.sortBy": "排序方式",
@@ -1712,7 +1763,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY) as Lang | null
-    if (stored && stored in DICTS) setLangState(stored)
+    if (stored && stored in DICTS) {
+      setLangState(stored)
+      document.cookie = `${LANG_COOKIE}=${stored};path=/;max-age=${60 * 60 * 24 * 365};SameSite=Lax`
+    }
   }, [])
 
   useEffect(() => {
@@ -1722,6 +1776,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const setLang = useCallback((next: Lang) => {
     setLangState(next)
     window.localStorage.setItem(STORAGE_KEY, next)
+    document.cookie = `${LANG_COOKIE}=${next};path=/;max-age=${60 * 60 * 24 * 365};SameSite=Lax`
   }, [])
 
   const t = useCallback(

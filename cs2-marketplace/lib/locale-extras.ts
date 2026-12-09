@@ -2,7 +2,9 @@ import type { Lang } from "@/lib/i18n"
 
 type Dict = Record<string, string>
 
-const SUPPORT = "abcera@skinapex.net"
+import { SUPPORT_EMAIL } from "@/lib/support-contact"
+
+const SUPPORT = SUPPORT_EMAIL
 
 /** Chat + missing footer/support strings merged into each language dict. */
 export const LOCALE_EXTRAS: Record<Lang, Dict> = {

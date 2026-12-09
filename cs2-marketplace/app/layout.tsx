@@ -25,6 +25,7 @@ export const metadata: Metadata = {
     title: "SkinApex — Global CS2 Skin Marketplace",
     description:
       "Buy, sell and trade CS2 skins instantly with secure P2P escrow.",
+    images: [{ url: "/icon.svg", width: 512, height: 512, alt: "SkinApex" }],
   },
   twitter: {
     card: "summary_large_image",

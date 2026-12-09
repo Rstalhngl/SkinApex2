@@ -69,7 +69,7 @@ test("admin email subjects avoid generic fallback for known alerts", async () =>
   assert.doesNotMatch(withdraw, /SkinApex admin uyarısı/)
 })
 
-test("cart prefers local storage and restores server ids when local is empty", () => {
+test("cart merges local and server listing ids on login", () => {
   const storageSrc = readFileSync(join(root, "lib/cart-storage.ts"), "utf8")
   const resolverSrc = readFileSync(join(root, "lib/cart-resolver.ts"), "utf8")
   const providerSrc = readFileSync(join(root, "components/market-provider.tsx"), "utf8")
@@ -79,8 +79,9 @@ test("cart prefers local storage and restores server ids when local is empty", (
   assert.match(resolverSrc, /cartFromListingIds/)
   assert.match(providerSrc, /restoreCartForUser/)
   assert.match(providerSrc, /replaceCart/)
-  assert.match(providerSrc, /local\.length > 0/)
-  assert.match(providerSrc, /cartFromListingIds\(serverIds/)
+  assert.match(resolverSrc, /mergeCartListingIds/)
+  assert.match(providerSrc, /mergeCartListingIds/)
+  assert.match(providerSrc, /cartFromListingIds\(mergedIds/)
   assert.doesNotMatch(providerSrc, /hydrateCart/)
   assert.doesNotMatch(providerSrc, /syncCartPrices/)
   assert.doesNotMatch(providerSrc, /cartListingIdsRef/)

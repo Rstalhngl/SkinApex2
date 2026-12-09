@@ -1,6 +1,6 @@
 import type { Sale } from "@/lib/sale-types"
 import { DELIVERY_REMINDER_BEFORE_MS } from "@/lib/sale-types"
-import { readSalesStore, writeSalesStore } from "@/lib/sales-store"
+import { patchSale, readSalesStore, writeSalesStore } from "@/lib/sales-store"
 import { notifyAdmins } from "@/lib/admin-service"
 import { refundExpiredSale, payoutDeliveredSale } from "@/lib/purchase-service"
 import { addUserNotification } from "@/lib/notifications-store"
@@ -11,20 +11,16 @@ import { isTradeBotEnabled } from "@/lib/trade-bot-config"
 export async function processExpiredSales(): Promise<number> {
   const store = await readSalesStore()
   const now = Date.now()
-  let changed = false
   let expired = 0
 
-  for (let i = 0; i < store.sales.length; i++) {
-    const sale = store.sales[i]
-    if (sale.status === "pending_delivery" && sale.deliveryDeadline <= now) {
-      store.sales[i] = { ...sale, status: "expired" }
-      changed = true
-      expired++
-      await refundExpiredSale(sale)
-    }
+  for (const sale of store.sales) {
+    if (sale.status !== "pending_delivery" || sale.deliveryDeadline > now) continue
+    const marked: Sale = { ...sale, status: "expired" }
+    await patchSale(marked)
+    expired++
+    await refundExpiredSale(marked)
   }
 
-  if (changed) await writeSalesStore(store)
   return expired
 }
 
@@ -47,15 +43,17 @@ export async function processDeliveryReminders(): Promise<number> {
     if (msLeft > DELIVERY_REMINDER_BEFORE_MS) continue
 
     const minsLeft = Math.max(1, Math.round(msLeft / 60_000))
+    const reminded: Sale = { ...sale, deliveryReminderSentAt: now }
+    await patchSale(reminded)
+    store.sales[i] = reminded
+    changed = true
+    sent++
     await addUserNotification(
       sale.sellerId,
       "delivery_reminder",
       `Teslimat için ${minsLeft} dk kaldı: ${sale.itemName}. Alıcının Takas URL'si kayıtlı.`,
       { saleId: sale.id },
     )
-    store.sales[i] = { ...sale, deliveryReminderSentAt: now }
-    changed = true
-    sent++
     publishUserChannel("sales", sale.sellerId)
   }
 

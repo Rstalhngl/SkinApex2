@@ -15,6 +15,17 @@ export function cartFromListingIds(ids: string[], listings: Listing[]): Skin[] {
   return cart
 }
 
+export function mergeCartListingIds(local: string[], server: string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const id of [...local, ...server]) {
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+  }
+  return out
+}
+
 export function cartListingIds(cart: Skin[]): string[] {
   return cart.map((skin) => skin.listingId).filter((id): id is string => !!id)
 }
