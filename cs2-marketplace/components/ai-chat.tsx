@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Bot, ChevronDown, Send, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { getChatAnswer, getChatContent } from "@/lib/ai-chat-content"
+import { buildChatContent, getChatAnswer } from "@/lib/ai-chat-content"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
@@ -28,8 +28,8 @@ function renderText(text: string) {
 let msgId = 0
 
 export function AiChat() {
-  const { lang } = useI18n()
-  const content = useMemo(() => getChatContent(lang), [lang])
+  const { lang, t } = useI18n()
+  const content = useMemo(() => buildChatContent(t), [lang, t])
 
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>(() => [

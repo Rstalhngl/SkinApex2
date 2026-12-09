@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { LOCALE_EXTRAS } from "@/lib/locale-extras"
 
 export type Lang = "en" | "tr" | "de" | "ru" | "pl" | "pt" | "es" | "fr" | "zh"
 
@@ -1662,7 +1663,17 @@ const zh: Dict = {
   "toast.purchaseDesc": "{n} 件物品已通过安全 P2P 托管交付。",
 }
 
-const DICTS: Record<Lang, Dict> = { en, tr, de, ru, pl, pt, es, fr, zh }
+const DICTS: Record<Lang, Dict> = {
+  en: { ...en, ...LOCALE_EXTRAS.en },
+  tr: { ...tr, ...LOCALE_EXTRAS.tr },
+  de: { ...de, ...LOCALE_EXTRAS.de },
+  ru: { ...ru, ...LOCALE_EXTRAS.ru },
+  pl: { ...pl, ...LOCALE_EXTRAS.pl },
+  pt: { ...pt, ...LOCALE_EXTRAS.pt },
+  es: { ...es, ...LOCALE_EXTRAS.es },
+  fr: { ...fr, ...LOCALE_EXTRAS.fr },
+  zh: { ...zh, ...LOCALE_EXTRAS.zh },
+}
 
 interface I18nContextValue {
   lang: Lang
