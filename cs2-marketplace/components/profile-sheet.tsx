@@ -130,7 +130,7 @@ function ProfileTab() {
       </button>
 
       <div className="w-full rounded-xl border border-border bg-input p-4 text-left text-sm">
-        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{t("wallet.recentTx")}</p>
+        <p className="mb-2 text-xs font-semibold text-muted-foreground">{t("wallet.recentTx")}</p>
         {transactions.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("wallet.noTx")}</p>
         ) : (
@@ -148,7 +148,7 @@ function ProfileTab() {
       </div>
 
       <div className="w-full rounded-xl border border-border bg-input p-4 text-left text-sm">
-        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{t("wallet.withdrawHistory")}</p>
+        <p className="mb-2 text-xs font-semibold text-muted-foreground">{t("wallet.withdrawHistory")}</p>
         {withdrawals.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("wallet.noWithdrawals")}</p>
         ) : (
@@ -503,7 +503,7 @@ function InventoryTab({
       </div>
       {tradable.length > 0 && (
         <section>
-          <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wide text-success">
+          <p className="mb-2 px-1 text-[10px] font-semibold text-success">
             {t("inventory.tradable")} ({tradable.length})
           </p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2">
@@ -530,7 +530,7 @@ function InventoryTab({
       )}
       {locked.length > 0 && (
         <section className="opacity-60">
-          <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 px-1 text-[10px] font-semibold text-muted-foreground">
             {t("inventory.locked")} ({locked.length})
           </p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2">
@@ -601,7 +601,7 @@ function ListingDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="border-border bg-card sm:max-w-sm" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="border-border bg-card sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Tag className="h-5 w-5 text-primary" />
@@ -628,7 +628,7 @@ function ListingDialog({
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <Label className="text-[10px] font-semibold text-muted-foreground">
             Satış Fiyatı (TL)
           </Label>
           <div className="relative">

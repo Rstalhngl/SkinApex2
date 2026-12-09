@@ -85,7 +85,7 @@ export function FloatRangeFilter({
 
   return (
     <div className="space-y-2">
-      <label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+      <label className="text-[11px] font-semibold text-muted-foreground">
         {wearLabel}
       </label>
 

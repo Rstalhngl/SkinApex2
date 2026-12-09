@@ -161,39 +161,6 @@
   animation-play-state: paused;
 }
 
-@keyframes logo-snow {
-  0% {
-    transform: translateY(-3px) translateX(0);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(42px) translateX(var(--snow-drift, 2px));
-    opacity: 0;
-  }
-}
-
-.logo-snowflake {
-  position: absolute;
-  top: -2px;
-  border-radius: 9999px;
-  background-color: rgb(255 255 255);
-  box-shadow: 0 0 4px rgb(255 255 255 / 0.9);
-  animation: logo-snow linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logo-snowflake {
-    animation: none;
-    opacity: 0;
-  }
-}
-
 /* Radix UI'ın kilitlerini zorla aç */
 body[style*="pointer-events: none"] {
   pointer-events: auto !important;

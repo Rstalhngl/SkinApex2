@@ -112,7 +112,7 @@ export function CheckoutDialog({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="checkout-trade-url" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            <Label htmlFor="checkout-trade-url" className="text-xs font-semibold text-muted-foreground">
               {t("checkout.tradeUrlLabel")}
             </Label>
             <Input
@@ -148,7 +148,7 @@ export function CheckoutDialog({
           <Button
             onClick={handleConfirm}
             disabled={!valid || !accountOk || insufficient || submitting || cart.length === 0 || !mssAccepted}
-            className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+            className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
           >
             {submitting ? t("checkout.processing") : t("checkout.confirm")}
           </Button>

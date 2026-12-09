@@ -102,7 +102,7 @@ export function InspectDialog({
             {/* Stickers */}
             {skin.stickers.length > 0 && (
               <div className="space-y-1.5 rounded-lg border border-border bg-input px-4 py-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-semibold text-muted-foreground">
                   {t("inspect.stickers")}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -170,7 +170,7 @@ export function InspectDialog({
                     addToCart(skin)
                     onClose()
                   }}
-                  className="h-12 flex-1 bg-primary text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+                  className="h-12 flex-1 bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
                   {t("inspect.lockAdd")}
                 </Button>

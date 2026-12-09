@@ -69,7 +69,7 @@ export function DepositDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-border bg-card sm:max-w-sm">
+      <DialogContent className="border-border bg-card sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Wallet className="h-5 w-5 text-success" />
@@ -119,7 +119,7 @@ export function DepositDialog({
           <DialogFooter>
             <Button
               onClick={handleDeposit}
-              className="w-full bg-success font-bold uppercase tracking-wide text-white hover:bg-success/90"
+              className="w-full bg-success font-semibold text-white hover:bg-success/90"
             >
               {t("deposit.button")} {amount && Number.parseFloat(amount) > 0 ? new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(Number.parseFloat(amount)) : ""}
             </Button>

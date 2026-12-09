@@ -72,7 +72,7 @@ export function CartSheet() {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                    <p className="truncate text-[11px] font-semibold text-muted-foreground">
                       {item.type}
                     </p>
                     <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
@@ -113,7 +113,7 @@ export function CartSheet() {
               onClick={() => setCheckoutOpen(true)}
               disabled={cart.length === 0}
               className={cn(
-                "w-full font-bold uppercase tracking-wide",
+                "w-full font-semibold",
                 "bg-primary text-primary-foreground hover:bg-primary/90",
               )}
             >

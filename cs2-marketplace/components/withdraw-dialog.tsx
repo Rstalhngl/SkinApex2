@@ -81,7 +81,7 @@ export function WithdrawDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-border bg-card sm:max-w-sm">
+      <DialogContent className="border-border bg-card sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Banknote className="h-5 w-5 text-primary" />
@@ -115,7 +115,7 @@ export function WithdrawDialog({
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="withdraw-amount" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <Label htmlFor="withdraw-amount" className="text-xs font-semibold text-muted-foreground">
                 {t("withdraw.amountLabel")}
               </Label>
               <div className="relative">
@@ -137,7 +137,7 @@ export function WithdrawDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="iban" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <Label htmlFor="iban" className="text-xs font-semibold text-muted-foreground">
                 {t("withdraw.ibanLabel")}
               </Label>
               <Input
@@ -166,7 +166,7 @@ export function WithdrawDialog({
             <Button
               onClick={handleWithdraw}
               disabled={!isValid || reqAmount < minWithdraw || submitting || !profileComplete}
-              className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+              className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
             >
               <Banknote className="mr-2 h-4 w-4" />
               {submitting ? "..." : `${t("withdraw.submit")} ${amount && reqAmount > 0 ? `— ${fmt(reqAmount)}` : ""}`}

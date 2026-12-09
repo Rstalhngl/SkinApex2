@@ -55,8 +55,8 @@ function EmptyMarketplace({
 }) {
   const { t } = useI18n()
   return (
-    <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-border bg-card py-24 text-center">
-      <Tag className="h-12 w-12 text-muted-foreground opacity-40" />
+    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-card px-6 py-16 text-center">
+      <Tag className="h-10 w-10 text-primary/70" />
       {hasFilters ? (
         <>
           <p className="text-sm text-muted-foreground">{t("empty.title")}</p>
@@ -66,10 +66,9 @@ function EmptyMarketplace({
         </>
       ) : (
         <>
-          <p className="text-sm font-semibold text-foreground">{t("empty.noListings")}</p>
-          <p className="max-w-xs text-xs text-muted-foreground">
-            {t("empty.noListingsDesc")}
-          </p>
+          <p className="text-base font-semibold text-foreground">{t("home.welcomeTitle")}</p>
+          <p className="max-w-md text-sm text-muted-foreground">{t("home.welcomeBody")}</p>
+          <p className="max-w-md text-xs text-muted-foreground">{t("empty.noListingsDesc")}</p>
           <Button
             size="sm"
             className="bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
@@ -111,10 +110,14 @@ export function Marketplace() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    let cancelled = false
-    syncListings().finally(() => { if (!cancelled) setLoading(false) })
+    let active = true
+    syncListings().finally(() => {
+      if (!active) return
+      setListings([...getActiveListings()])
+      setLoading(false)
+    })
     const unsub = subscribeListings(() => setListings([...getActiveListings()]))
-    return () => { cancelled = true; unsub() }
+    return () => { active = false; unsub() }
   }, [])
 
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
@@ -213,9 +216,9 @@ export function Marketplace() {
         }}
       />
 
-      <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 md:grid-cols-[280px_1fr] md:px-10">
+      <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 md:grid-cols-[240px_1fr] md:px-10">
         <aside className="hidden md:block">
-          <div className="scrollbar-skinapex sticky top-[64px] max-h-[calc(100vh-80px)] overflow-y-auto rounded-xl border border-border bg-card p-6">
+          <div className="scrollbar-skinapex sticky top-[64px] max-h-[calc(100vh-80px)] overflow-y-auto rounded-xl border border-border bg-card p-4">
             <FilterSidebar
               filters={filters}
               listedItems={allSkins}
@@ -281,6 +284,22 @@ export function Marketplace() {
               <span className="text-muted-foreground">
                 {t(visible.length === 1 ? "results.count_one" : "results.count", { n: visible.length })}
               </span>
+              {filters.exterior !== "all" && (
+                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-foreground">
+                  {filters.exterior}
+                </span>
+              )}
+              {filters.category && (
+                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-foreground">
+                  {filters.category}
+                </span>
+              )}
+              {filters.st && (
+                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-stattrak">StatTrak</span>
+              )}
+              {filters.sv && (
+                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-souvenir">Souvenir</span>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -305,9 +324,10 @@ export function Marketplace() {
           )}
 
           {loading ? (
-            <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
-              <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-              {t("items.loading")}
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-5" aria-busy="true" aria-label={t("items.loading")}>
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="h-[340px] animate-pulse rounded-xl border border-border bg-card" />
+              ))}
             </div>
           ) : visible.length === 0 ? (
             <EmptyMarketplace

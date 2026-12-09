@@ -57,6 +57,7 @@ export function listingToSkin(listing: Listing): Skin & { listingId: string } {
     id: stableSkinId(listing.id),
     listingId: listing.id,
     sellerId: listing.sellerId,
+    sellerName: listing.sellerName,
     owner: "other",
     type,
     title: title || type,

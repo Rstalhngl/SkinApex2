@@ -6,7 +6,7 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  allowedDevOrigins: ["*.agent.cvm.dev", "*.cvm.dev"],
+  allowedDevOrigins: ["*.agent.cvm.dev", "*.cvm.dev", "127.0.0.1", "localhost"],
   devIndicators: false,
 }
 

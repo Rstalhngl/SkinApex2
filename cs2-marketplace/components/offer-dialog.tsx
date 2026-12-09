@@ -127,7 +127,7 @@ export function OfferDialog({
 
   return (
     <Dialog open={!!skin} onOpenChange={handleOpen}>
-      <DialogContent className="border-border bg-card sm:max-w-sm" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="border-border bg-card sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Handshake className="h-5 w-5 text-primary" />
@@ -158,7 +158,7 @@ export function OfferDialog({
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            <Label className="text-xs font-semibold text-muted-foreground">
               {t("offer.yourOffer")}
             </Label>
             <div className="flex items-center gap-2">
@@ -221,7 +221,7 @@ export function OfferDialog({
           <Button
             onClick={handleSend}
             disabled={sending || tryValue < minTry || tryValue > listingTry || !mssAccepted}
-            className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+            className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
           >
             <Handshake className="mr-2 h-4 w-4" />
             {sending ? t("offer.sending") : `${t("offer.send")} — ${fmt(tryValue)}`}

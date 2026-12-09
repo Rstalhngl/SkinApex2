@@ -28,16 +28,6 @@ import { LANGS, useI18n } from "@/lib/i18n"
 import { apiFetch } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
 
-const SNOWFLAKES = [
-  { left: "18%", size: "3px", drift: "3px", duration: "3.6s", delay: "0s" },
-  { left: "30%", size: "2px", drift: "-2px", duration: "4.4s", delay: "1.6s" },
-  { left: "44%", size: "3px", drift: "2px", duration: "3.2s", delay: "0.8s" },
-  { left: "55%", size: "2.5px", drift: "-3px", duration: "4s", delay: "2.3s" },
-  { left: "66%", size: "3px", drift: "2px", duration: "3.8s", delay: "1.1s" },
-  { left: "78%", size: "2px", drift: "-2px", duration: "4.6s", delay: "0.4s" },
-  { left: "88%", size: "2.5px", drift: "3px", duration: "3.4s", delay: "2.8s" },
-]
-
 export function SiteHeader({
   onResetFilters,
   onShowMyListings,
@@ -76,23 +66,7 @@ export function SiteHeader({
     <>
       <header className="sticky top-0 z-50 flex items-center justify-between gap-4 border-b border-border bg-card/85 px-4 py-3 backdrop-blur-md md:px-[4%]">
         <button onClick={onResetFilters} className="group flex items-center gap-3" aria-label={t("header.home")}>
-          <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 to-primary/5 ring-1 ring-inset ring-primary/25 transition-all duration-300 group-hover:ring-primary/50 group-hover:shadow-[0_0_18px_-2px] group-hover:shadow-primary/40">
-            <span aria-hidden="true" className="pointer-events-none absolute inset-0">
-              {SNOWFLAKES.map((flake, i) => (
-                <span
-                  key={i}
-                  className="logo-snowflake"
-                  style={{
-                    left: flake.left,
-                    width: flake.size,
-                    height: flake.size,
-                    "--snow-drift": flake.drift,
-                    animationDuration: flake.duration,
-                    animationDelay: flake.delay,
-                  } as React.CSSProperties}
-                />
-              ))}
-            </span>
+          <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 to-primary/5 ring-1 ring-inset ring-primary/25 transition-colors group-hover:ring-primary/50">
             <svg viewBox="0 0 24 24" className="relative h-7 w-7" fill="none" aria-hidden="true">
               <defs>
                 <linearGradient id="apex-grad" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">

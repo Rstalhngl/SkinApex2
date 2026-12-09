@@ -48,7 +48,7 @@ export function SellDialog({
 
   return (
     <Dialog open={!!skin} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="border-border bg-card sm:max-w-sm" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="border-border bg-card sm:max-w-md" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Tag className="h-5 w-5 text-primary" />
@@ -71,7 +71,7 @@ export function SellDialog({
         {!isListed ? (
           <div className="space-y-3 py-1">
             <div className="space-y-1.5">
-              <Label htmlFor="sell-price" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <Label htmlFor="sell-price" className="text-xs font-semibold text-muted-foreground">
                 {t("sell.price")}
               </Label>
               <Input
@@ -100,7 +100,7 @@ export function SellDialog({
             <Button
               onClick={handleDelist}
               variant="destructive"
-              className="w-full font-bold uppercase tracking-wide"
+              className="w-full font-semibold"
             >
               {t("sell.delist")}
             </Button>
@@ -108,7 +108,7 @@ export function SellDialog({
             <Button
               onClick={handleList}
               disabled={!price || parseFloat(price) <= 0}
-              className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+              className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
             >
               {t("sell.list")} {price && parseFloat(price) > 0 ? `— ${formatPrice(parseFloat(price))}` : ""}
             </Button>

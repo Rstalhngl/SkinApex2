@@ -134,7 +134,7 @@ function ListingDialog({
       onOpenChange={(isOpen) => { if (!isOpen) onClose() }}
     >
       <DialogContent
-        className="border-border bg-card sm:max-w-sm"
+        className="border-border bg-card sm:max-w-md"
         onPointerDownOutside={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
       >
@@ -184,7 +184,7 @@ function ListingDialog({
 
         {/* Price input */}
         <div className="space-y-1.5">
-          <Label className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <Label className="text-[10px] font-semibold text-muted-foreground">
             {t("sell.price")}
           </Label>
           <div className="relative">
@@ -234,7 +234,7 @@ function ListingDialog({
           <Button
             disabled={!isValid || saving}
             onClick={() => { void handleConfirm() }}
-            className="bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+            className="bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
           >
             <Tag className="mr-2 h-4 w-4" />
             {t("sell.list")}
@@ -652,7 +652,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
               <div className="space-y-6 p-4">
                 {tradable.length > 0 && (
                   <section>
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-success">
+                    <p className="mb-3 text-[11px] font-semibold text-success">
                       {t("inventory.tradable")} ({tradable.length})
                     </p>
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
@@ -680,7 +680,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
 
                 {locked.length > 0 && (
                   <section>
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                    <p className="mb-3 text-[11px] font-semibold text-muted-foreground">
                       {t("inventory.locked")} ({locked.length})
                     </p>
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 opacity-60">

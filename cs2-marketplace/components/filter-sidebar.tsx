@@ -69,8 +69,8 @@ export function FilterSidebar({
     : []
 
   return (
-    <div className="space-y-6">
-      <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-foreground">
+    <div className="space-y-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <SlidersHorizontal className="h-4 w-4 text-primary" />
         {t("filter.title")}
       </h3>
@@ -78,7 +78,7 @@ export function FilterSidebar({
 
       {/* Price range filter */}
       <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <Label className="text-[11px] font-medium text-muted-foreground">
           {t("filter.categories")}
         </Label>
         <div className="grid grid-cols-3 gap-2">
@@ -149,7 +149,7 @@ export function FilterSidebar({
 
       {/* Price range filter — below categories */}
       <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <Label className="text-[11px] font-medium text-muted-foreground">
           {t("filter.priceRange")}
         </Label>
         <div className="flex items-center gap-1.5">
@@ -210,7 +210,7 @@ export function FilterSidebar({
       />
 
       <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <Label className="text-[11px] font-medium text-muted-foreground">
           {t("filter.rarity")}
         </Label>
         <div className="flex flex-col gap-1.5">
@@ -247,7 +247,7 @@ export function FilterSidebar({
       </div>
 
       <div className="space-y-3">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <Label className="text-[11px] font-medium text-muted-foreground">
           {t("filter.attributes")}
         </Label>
         <CheckRow
@@ -267,7 +267,7 @@ export function FilterSidebar({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+        <Label className="text-[11px] font-medium text-muted-foreground">
           {t("filter.exteriorQuality")}
         </Label>
         <Select value={filters.exterior} onValueChange={(v) => set({ exterior: v as ExteriorFilter })}>

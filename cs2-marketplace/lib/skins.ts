@@ -44,6 +44,7 @@ export interface Skin {
   phase?: string        // Doppler phase (e.g. "Phase 1", "Ruby", "Sapphire")
   listingId?: string    // real marketplace listing id
   sellerId?: string     // Steam ID of listing owner
+  sellerName?: string
 }
 
 export const CURRENT_USER = {

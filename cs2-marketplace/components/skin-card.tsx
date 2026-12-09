@@ -3,7 +3,7 @@
 import { ExternalLink, Handshake, Heart, Tag, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useMarket } from "@/components/market-provider"
-import { type Skin, formatPrice, formatUSD, isOwnListing, steamMarketUrl } from "@/lib/skins"
+import { type Skin, formatPrice, isOwnListing, steamMarketUrl } from "@/lib/skins"
 import { FloatWearMarker } from "@/components/float-wear-bar"
 import { cn } from "@/lib/utils"
 import { useI18n } from "@/lib/i18n"
@@ -31,7 +31,7 @@ export function SkinCard({
 
   return (
     <div
-      className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card p-4 transition-colors hover:border-[#243146] cursor-pointer"
+      className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/45 cursor-pointer"
       onClick={() => onInspect(skin)}
     >
       {skin.discount !== 0 && (
@@ -76,77 +76,6 @@ export function SkinCard({
           referrerPolicy="no-referrer"
           loading="lazy"
         />
-        {/* Hover action buttons */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-card/95 px-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100" onClick={e => e.stopPropagation()}>
-          {isMyListing ? (
-            <Button
-              onClick={() => onDelist?.(skin)}
-              className="h-8 w-full min-w-0 max-w-full bg-destructive px-2 text-[10px] font-semibold leading-tight text-destructive-foreground hover:bg-destructive/90"
-            >
-              <XCircle className="mr-1 h-3 w-3 shrink-0" />
-              <span className="truncate">{t("sell.unpublish")}</span>
-            </Button>
-          ) : isOwned ? (
-            <div className="flex w-full gap-1.5">
-              <Button
-                onClick={() => onSell?.(skin)}
-                className={cn(
-                  "h-9 flex-1 text-xs font-bold uppercase tracking-wide",
-                  isListed
-                    ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    : "bg-primary text-primary-foreground hover:bg-primary/90",
-                )}
-              >
-                <Tag className="mr-1 h-3.5 w-3.5" />
-                {isListed ? t("sell.delist") : t("sell.list")}
-              </Button>
-            </div>
-          ) : (
-            <div className="flex w-full gap-1.5">
-              <Button
-                onClick={() => addToCart(skin)}
-                className="h-9 flex-1 bg-primary text-xs font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
-              >
-                {inCart ? t("card.inCart") : t("card.addToCart")}
-              </Button>
-              <button
-                onClick={() => toggleWishlist(skin)}
-                aria-label={t("card.toggleWishlist")}
-                className={cn(
-                  "flex h-9 w-12 items-center justify-center rounded-md border bg-input transition-colors",
-                  wished ? "border-favorite" : "border-border hover:border-favorite",
-                )}
-              >
-                <Heart className={cn("h-5 w-5", wished ? "fill-favorite text-favorite" : "text-muted-foreground")} />
-              </button>
-            </div>
-          )}
-          {/* Offer button — only for non-owned items */}
-          {!isOwned && !isMyListing && onOffer && (
-            <button
-              onClick={() => onOffer(skin)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 py-1 text-[10px] font-semibold text-primary transition-colors hover:bg-primary/20"
-            >
-              <Handshake className="h-3 w-3" />
-              {t("offer.makeOffer")}
-            </button>
-          )}
-          {!isMyListing && (
-            <a
-              href={steamMarketUrl(skin.type, skin.title, skin.exterior, skin.hasFloat, skin.marketHashName)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border bg-input py-1 text-[10px] font-semibold text-muted-foreground transition-colors hover:border-[#66c0f4] hover:text-[#66c0f4]"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <svg viewBox="0 0 24 24" className="h-3 w-3" fill="currentColor">
-                <path d="M11.98 0C5.67 0 .5 4.87.02 11.06l6.43 2.66a3.4 3.4 0 0 1 1.92-.59l2.86-4.15v-.06a4.54 4.54 0 1 1 4.54 4.54h-.1l-4.08 2.92.01.4a3.41 3.41 0 0 1-6.76.66L.07 15.4C1.52 20.4 6.32 24 11.98 24 18.62 24 24 18.63 24 12S18.62 0 11.98 0z" />
-              </svg>
-              {t("card.viewOnMarket")}
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          )}
-        </div>
       </div>
 
       {/* Float bar */}
@@ -190,8 +119,8 @@ export function SkinCard({
             </span>
           )}
         </div>
-        <div className="flex items-center justify-between text-[10px] font-bold uppercase text-muted-foreground">
-          <span>{skin.type}</span>
+        <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+          <span className="truncate">{skin.type}</span>
           <div className="flex items-center gap-1">
             {skin.phase && (
               <span className="rounded bg-primary/20 px-1 py-px text-[9px] font-bold text-primary">{skin.phase}</span>
@@ -202,15 +131,82 @@ export function SkinCard({
           </div>
         </div>
         <div className="truncate text-sm font-semibold text-foreground">{skin.title}</div>
-        <div className="mt-2.5 flex items-baseline justify-between border-t border-border pt-2">
-          <span className="text-[11px] text-muted-foreground line-through">{formatPrice(skin.oldPrice)}</span>
-          <div className="flex flex-col items-end">
-            <span className="text-sm font-bold text-success">{formatPrice(skin.price)}</span>
-            {skin.hasFloat !== false && (
-              <span className="text-[10px] text-muted-foreground/60">{formatUSD(skin.priceUsd ?? skin.price)}</span>
+        <div className="mt-2.5 flex items-end justify-between border-t border-border pt-2">
+          <div className="min-w-0">
+            {skin.discount !== 0 && skin.oldPrice > skin.price && (
+              <span className="block text-[11px] text-muted-foreground line-through">{formatPrice(skin.oldPrice)}</span>
+            )}
+            {skin.sellerName && (
+              <span className="block truncate text-[11px] text-muted-foreground">{skin.sellerName}</span>
             )}
           </div>
+          <span className="text-sm font-semibold text-success">{formatPrice(skin.price)}</span>
         </div>
+      </div>
+
+      <div className="mt-3 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
+        {isMyListing ? (
+          <Button
+            onClick={() => onDelist?.(skin)}
+            className="h-8 w-full bg-destructive text-xs font-semibold text-destructive-foreground hover:bg-destructive/90"
+          >
+            <XCircle className="mr-1 h-3 w-3 shrink-0" />
+            <span className="truncate">{t("sell.unpublish")}</span>
+          </Button>
+        ) : isOwned ? (
+          <Button
+            onClick={() => onSell?.(skin)}
+            className={cn(
+              "h-8 w-full text-xs font-semibold",
+              isListed
+                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : "bg-primary text-primary-foreground hover:bg-primary/90",
+            )}
+          >
+            <Tag className="mr-1 h-3.5 w-3.5" />
+            {isListed ? t("sell.delist") : t("sell.list")}
+          </Button>
+        ) : (
+          <div className="flex gap-1.5">
+            <Button
+              onClick={() => addToCart(skin)}
+              className="h-8 flex-1 bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              {inCart ? t("card.inCart") : t("card.addToCart")}
+            </Button>
+            <button
+              onClick={() => toggleWishlist(skin)}
+              aria-label={t("card.toggleWishlist")}
+              className={cn(
+                "flex h-8 w-8 items-center justify-center rounded-md border bg-input transition-colors",
+                wished ? "border-favorite" : "border-border hover:border-favorite",
+              )}
+            >
+              <Heart className={cn("h-4 w-4", wished ? "fill-favorite text-favorite" : "text-muted-foreground")} />
+            </button>
+          </div>
+        )}
+        {!isOwned && !isMyListing && onOffer && (
+          <button
+            onClick={() => onOffer(skin)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-primary/30 bg-primary/10 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20"
+          >
+            <Handshake className="h-3 w-3" />
+            {t("offer.makeOffer")}
+          </button>
+        )}
+        {!isMyListing && (
+          <a
+            href={steamMarketUrl(skin.type, skin.title, skin.exterior, skin.hasFloat, skin.marketHashName)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border bg-input py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {t("card.viewOnMarket")}
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        )}
       </div>
     </div>
   )

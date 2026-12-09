@@ -66,7 +66,7 @@ export function TradeUrlDialog({
 
         <div className="space-y-4 py-2">
           <div className="space-y-2">
-            <Label htmlFor="trade-url" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            <Label htmlFor="trade-url" className="text-xs font-semibold text-muted-foreground">
               {t("tradeUrl.label")}
             </Label>
             <Input
@@ -114,7 +114,7 @@ export function TradeUrlDialog({
           <Button
             onClick={handleSave}
             disabled={!isValid}
-            className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90 sm:w-auto"
+            className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto"
           >
             {t("tradeUrl.save")}
           </Button>
