@@ -246,7 +246,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.float": "**Float** 0–1: FN, MW, FT, WW, BS.",
     "chat.ans.price": "Ceny w **TRY (₺)**.",
     "chat.ans.notifications": "**Dzwonek** — powiadomienia.",
-    "chat.ans.support": `**${SUPPORT}** lub link pomocy.",
+    "chat.ans.support": `**${SUPPORT}** lub link pomocy.`,
     "chat.ans.privacy": "Cookie w banerze na dole.",
     "chat.ans.currency": "Waluta: **lira turecka (₺)**.",
     "chat.ans.stattrak": "Filtr **StatTrak™** i **Souvenir**.",
