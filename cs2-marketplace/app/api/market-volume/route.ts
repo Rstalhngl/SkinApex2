@@ -6,7 +6,7 @@ let cached: {
   ts: number
 } | null = null
 
-const CACHE_MS = 6 * 60 * 60 * 1000 // 6 hours
+const CACHE_MS = 30 * 60 * 1000
 
 export async function GET() {
   if (cached && Date.now() - cached.ts < CACHE_MS) {

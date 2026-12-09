@@ -10,7 +10,7 @@ const AGENTS_URL       = `${BASE}/agents.json`
 const MUSIC_KITS_URL   = `${BASE}/music_kits.json`
 const STICKERS_URL     = `${BASE}/stickers.json`
 
-const CACHE_KEY = "skx_cs2_v18"
+const CACHE_KEY = "skx_cs2_v19"
 const CACHE_TTL = 24 * 60 * 60 * 1000 // 24 h
 
 // ─── API shapes ──────────────────────────────────────────────────────────────
@@ -398,19 +398,21 @@ export function transformSkin(raw: CS2SkinRaw, index: number): Skin | null {
   const [prMin, prMax] = isSpecial ? KNIFE_GLOVE_PRICE : WEAPON_PRICE[rarity]
   const refPriceUsd = realPrice ?? Math.round(rnd(seed, 1, prMin, prMax) * 100) / 100
   const refPriceTry = Math.max(1, Math.round(tryFromUsd(refPriceUsd)))
-
-  // ~30% of listings are priced above market (premium), 70% below (discount)
-  const isPremium = xr(seed + 33_333) < 0.30
-  const variationPct = isPremium
-    ? Math.round(rnd(seed, 7, 3, 35))   // +3% to +35% above market
-    : Math.round(rnd(seed, 8, 3, 40))   // -3% to -40% below market
-  const marketDiff = isPremium ? variationPct : -variationPct
-
-  // listing price based on market variation
-  const price = Math.round(refPriceTry * (1 + marketDiff / 100))
   const priceUsd = refPriceUsd
-  const oldPrice = isPremium ? refPriceTry : Math.round(price * (1 + Math.abs(marketDiff) / 100))
-  const discount = marketDiff  // negative = premium, positive = discount
+  // A known Skinport price is shown as-is. Random spread is only a fallback.
+  let price = refPriceTry
+  let oldPrice = refPriceTry
+  let discount = 0
+  if (!realPrice) {
+    const isPremium = xr(seed + 33_333) < 0.30
+    const variationPct = isPremium
+      ? Math.round(rnd(seed, 7, 3, 35))
+      : Math.round(rnd(seed, 8, 3, 40))
+    const marketDiff = isPremium ? variationPct : -variationPct
+    price = Math.round(refPriceTry * (1 + marketDiff / 100))
+    oldPrice = isPremium ? refPriceTry : Math.round(price * (1 + Math.abs(marketDiff) / 100))
+    discount = marketDiff
+  }
 
   const minF = raw.min_float ?? 0, maxF = raw.max_float ?? 1
 
@@ -424,6 +426,7 @@ export function transformSkin(raw: CS2SkinRaw, index: number): Skin | null {
     float: floatForExterior(exterior, minF, maxF, seed),
     oldPrice,
     price,
+    priceUsd,
     discount,
     isST: raw.stattrak ? xr(seed + 5) > 0.65 : false,
     isSV: raw.souvenir ? xr(seed + 6) > 0.75 : false,
@@ -448,7 +451,7 @@ export function transformAgent(raw: CS2AgentRaw, index: number): Skin | null {
   const [prMin, prMax] = AGENT_PRICE[rarity]
   const priceUsd = realPrice ?? Math.round(rnd(seed, 1, prMin, prMax) * 100) / 100
   const price = Math.max(1, Math.round(tryFromUsd(priceUsd)))
-  const discount = Math.round(rnd(seed, 2, 5, 30))
+  const discount = realPrice ? 0 : Math.round(rnd(seed, 2, 5, 30))
   return {
     id: 4000 + index,
     owner: xr(seed + 9_999) < 0.06 ? "me" : "other",
@@ -458,7 +461,7 @@ export function transformAgent(raw: CS2AgentRaw, index: number): Skin | null {
     rarity,
     float: 0,
     priceUsd,
-    oldPrice: Math.round(price * (1 + discount / 100)),
+    oldPrice: discount === 0 ? price : Math.round(price * (1 + discount / 100)),
     price,
     discount,
     isST: false, isSV: false,
@@ -478,7 +481,7 @@ export function transformMusicKit(raw: CS2MusicKitRaw, index: number): Skin | nu
   const realPrice = priceMap[mhn] || priceMap[`StatTrak™ Music Kit | ${raw.name}`]
   const priceUsd = realPrice ?? Math.round(rnd(seed, 1, MUSIC_PRICE[0], MUSIC_PRICE[1]) * 100) / 100
   const price = Math.max(1, Math.round(tryFromUsd(priceUsd)))
-  const discount = Math.round(rnd(seed, 2, 3, 25))
+  const discount = realPrice ? 0 : Math.round(rnd(seed, 2, 3, 25))
   return {
     id: 5000 + index,
     owner: xr(seed + 9_999) < 0.05 ? "me" : "other",
@@ -488,7 +491,7 @@ export function transformMusicKit(raw: CS2MusicKitRaw, index: number): Skin | nu
     rarity: "milspec",
     float: 0,
     priceUsd,
-    oldPrice: Math.round(price * (1 + discount / 100)),
+    oldPrice: discount === 0 ? price : Math.round(price * (1 + discount / 100)),
     price,
     discount,
     isST: false, isSV: false,
@@ -513,7 +516,7 @@ export function transformSticker(raw: CS2StickerRaw, index: number): Skin | null
   const [prMin, prMax] = STICKER_PRICE[rarity]
   const priceUsd = realPrice ?? Math.round(rnd(seed, 1, prMin, prMax) * 100) / 100
   const price = Math.max(1, Math.round(tryFromUsd(priceUsd)))
-  const discount = Math.round(rnd(seed, 2, 3, 30))
+  const discount = realPrice ? 0 : Math.round(rnd(seed, 2, 3, 30))
   return {
     id: 6000 + index,
     owner: xr(seed + 9_999) < 0.04 ? "me" : "other",
@@ -523,7 +526,7 @@ export function transformSticker(raw: CS2StickerRaw, index: number): Skin | null
     rarity,
     float: 0,
     priceUsd,
-    oldPrice: Math.round(price * (1 + discount / 100)),
+    oldPrice: discount === 0 ? price : Math.round(price * (1 + discount / 100)),
     price,
     discount,
     isST: false, isSV: false,

@@ -4,6 +4,8 @@ import { ExternalLink, Handshake, Heart, Tag, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, isOwnListing, steamMarketUrl } from "@/lib/skins"
+import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { useCurrency } from "@/lib/currency"
 import { FloatWearMarker } from "@/components/float-wear-bar"
 import { cn } from "@/lib/utils"
 import { useI18n } from "@/lib/i18n"
@@ -23,6 +25,8 @@ export function SkinCard({
 }) {
   const { addToCart, toggleWishlist, isWished, isInCart, listedSkins, steamProfile } = useMarket()
   const { t } = useI18n()
+  useCurrency()
+  const marketTry = skin.marketHashName ? getMarketReferencePriceTry(skin.marketHashName) : null
   const wished = isWished(skin.listingId)
   const inCart = isInCart(skin.listingId)
   const isOwned = skin.owner === "me"
@@ -131,16 +135,18 @@ export function SkinCard({
           </div>
         </div>
         <div className="truncate text-sm font-semibold text-foreground">{skin.title}</div>
-        <div className="mt-2.5 flex items-end justify-between border-t border-border pt-2">
+        <div className="mt-2.5 flex items-end justify-between gap-2 border-t border-border pt-2">
           <div className="min-w-0">
-            {skin.discount !== 0 && skin.oldPrice > skin.price && (
-              <span className="block text-[11px] text-muted-foreground line-through">{formatPrice(skin.oldPrice)}</span>
+            {marketTry != null && (
+              <span className="block truncate text-[10px] text-muted-foreground">
+                {t("card.market")} {formatPrice(marketTry)}
+              </span>
             )}
             {skin.sellerName && (
               <span className="block truncate text-[11px] text-muted-foreground">{skin.sellerName}</span>
             )}
           </div>
-          <span className="text-sm font-semibold text-success">{formatPrice(skin.price)}</span>
+          <span className="shrink-0 text-sm font-semibold text-success">{formatPrice(skin.price)}</span>
         </div>
       </div>
 

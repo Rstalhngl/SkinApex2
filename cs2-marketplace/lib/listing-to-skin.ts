@@ -64,7 +64,7 @@ export function listingToSkin(listing: Listing): Skin & { listingId: string } {
     exterior,
     rarity,
     float: resolveListingFloat(exterior, listing.float, hasFloat),
-    oldPrice: refPriceTry ?? Math.round(listing.priceTry * 1.1),
+    oldPrice: refPriceTry && refPriceTry > 0 ? refPriceTry : listing.priceTry,
     price: listing.priceTry,
     priceUsd,
     discount,

@@ -86,7 +86,7 @@ function EmptyMarketplace({
 export function Marketplace() {
   const { t } = useI18n()
   useCurrency()
-  const { steamProfile, isLoadingItems, isLoggedIn } = useMarket()
+  const { steamProfile, isLoadingItems, isLoggedIn, priceRevision } = useMarket()
 
   const openListFromEmpty = () => {
     if (!isLoggedIn) {
@@ -130,7 +130,7 @@ export function Marketplace() {
   const [offering, setOffering] = useState<Skin | null>(null)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
 
-  const allSkins = useMemo(() => listings.map(listingToSkin), [listings, isLoadingItems])
+  const allSkins = useMemo(() => listings.map(listingToSkin), [listings, isLoadingItems, priceRevision])
 
   const visible = useMemo(() => {
     let list = [...allSkins]

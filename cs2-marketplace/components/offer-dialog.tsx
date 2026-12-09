@@ -13,6 +13,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, formatUSD } from "@/lib/skins"
+import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { tryFromUsd } from "@/lib/display-fx"
+import { useCurrency } from "@/lib/currency"
 import { sendOffer } from "@/lib/offers"
 import { offerErrorMessage } from "@/lib/checkout-errors"
 import { useI18n } from "@/lib/i18n"
@@ -32,6 +35,8 @@ export function OfferDialog({
 }) {
   const { steamProfile, isLoggedIn, tradeUrl, profileComplete, openProfileCompletion } = useMarket()
   const { t } = useI18n()
+  useCurrency()
+  const marketTry = skin?.marketHashName ? getMarketReferencePriceTry(skin.marketHashName) : null
   const [sending, setSending] = useState(false)
   const [mssAccepted, setMssAccepted] = useState(false)
 
@@ -62,9 +67,8 @@ export function OfferDialog({
     ? Math.max(0, Math.min(100, Math.round(((tryValue - minTry) / (listingTry - minTry)) * 100)))
     : 100
 
-  const usdEquiv = listingTry > 0 && skin?.priceUsd
-    ? (tryValue / listingTry) * skin.priceUsd
-    : tryValue / 45.96
+  const usdPerLira = tryFromUsd(1)
+  const usdEquiv = usdPerLira > 0 ? tryValue / usdPerLira : 0
 
   const handleSend = async () => {
     if (!skin || sending) return
@@ -153,7 +157,9 @@ export function OfferDialog({
             <span className="text-muted-foreground">{t("offer.listingPrice")}</span>
             <div className="flex flex-col items-end">
               <span className="font-bold text-foreground">{formatPrice(skin.price)}</span>
-              <span className="text-[10px] text-muted-foreground/60">{formatUSD(skin.price)}</span>
+              {marketTry != null && (
+                <span className="text-[10px] text-muted-foreground/60">{t("card.market")} {formatPrice(marketTry)}</span>
+              )}
             </div>
           </div>
 
