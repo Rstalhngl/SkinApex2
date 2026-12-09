@@ -1006,6 +1006,8 @@ const de: Dict = {
 
   "filter.title": "Marktfilter",
   "filter.sortBy": "Angebote sortieren nach",
+  "filter.sort.all": "Alle Angebote",
+  "filter.sort.newest": "Neueste Angebote",
   "filter.sort.popular": "Beliebteste",
   "filter.sort.discount": "Höchster Rabatt %",
   "filter.sort.priceAsc": "Preis: Aufsteigend",
@@ -1105,6 +1107,8 @@ const ru: Dict = {
 
   "filter.title": "Фильтры рынка",
   "filter.sortBy": "Сортировать по",
+  "filter.sort.all": "Все объявления",
+  "filter.sort.newest": "Новейшие объявления",
   "filter.sort.popular": "Популярные",
   "filter.sort.discount": "Наибольшая скидка %",
   "filter.sort.priceAsc": "Цена: по возрастанию",
@@ -1204,6 +1208,8 @@ const pl: Dict = {
 
   "filter.title": "Filtry rynku",
   "filter.sortBy": "Sortuj oferty według",
+  "filter.sort.all": "Wszystkie oferty",
+  "filter.sort.newest": "Najnowsze oferty",
   "filter.sort.popular": "Najpopularniejsze",
   "filter.sort.discount": "Najwyższy rabat %",
   "filter.sort.priceAsc": "Cena: rosnąco",
@@ -1303,6 +1309,8 @@ const pt: Dict = {
 
   "filter.title": "Filtros do mercado",
   "filter.sortBy": "Ordenar anúncios por",
+  "filter.sort.all": "Todos os anúncios",
+  "filter.sort.newest": "Anúncios mais recentes",
   "filter.sort.popular": "Mais populares",
   "filter.sort.discount": "Maior desconto %",
   "filter.sort.priceAsc": "Preço: do menor ao maior",
@@ -1402,6 +1410,8 @@ const es: Dict = {
 
   "filter.title": "Filtros del mercado",
   "filter.sortBy": "Ordenar anuncios por",
+  "filter.sort.all": "Todos los anuncios",
+  "filter.sort.newest": "Anuncios más recientes",
   "filter.sort.popular": "Más populares",
   "filter.sort.discount": "Mayor descuento %",
   "filter.sort.priceAsc": "Precio: de menor a mayor",
@@ -1501,6 +1511,8 @@ const fr: Dict = {
 
   "filter.title": "Filtres du marché",
   "filter.sortBy": "Trier les annonces par",
+  "filter.sort.all": "Toutes les annonces",
+  "filter.sort.newest": "Annonces les plus récentes",
   "filter.sort.popular": "Les plus populaires",
   "filter.sort.discount": "Remise la plus élevée %",
   "filter.sort.priceAsc": "Prix : croissant",
@@ -1600,6 +1612,8 @@ const zh: Dict = {
 
   "filter.title": "市场筛选",
   "filter.sortBy": "排序方式",
+  "filter.sort.all": "全部上架",
+  "filter.sort.newest": "最新上架",
   "filter.sort.popular": "最受欢迎",
   "filter.sort.discount": "折扣最高 %",
   "filter.sort.priceAsc": "价格：从低到高",
