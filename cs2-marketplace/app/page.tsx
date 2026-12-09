@@ -1,16 +1,17 @@
 import { Suspense } from "react"
-import { I18nProvider } from "@/lib/i18n"
 import { MarketProvider } from "@/components/market-provider"
 import { Marketplace } from "@/components/marketplace"
+import { MarketplaceJsonLd } from "@/components/marketplace-json-ld"
 
 export default function Home() {
   return (
-    <Suspense>
-      <I18nProvider>
+    <>
+      <MarketplaceJsonLd />
+      <Suspense>
         <MarketProvider>
           <Marketplace />
         </MarketProvider>
-      </I18nProvider>
-    </Suspense>
+      </Suspense>
+    </>
   )
 }
