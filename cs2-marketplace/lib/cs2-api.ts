@@ -176,6 +176,42 @@ export function getMarketReferencePriceTry(marketHashName?: string): number | nu
   return tryAmount > 0 ? tryAmount : null
 }
 
+function floorForName(name: string): number | undefined {
+  let baseName = name
+  for (const suffix of WEAR_SUFFIXES) {
+    if (name.endsWith(suffix)) {
+      baseName = name.slice(0, -suffix.length)
+      break
+    }
+  }
+  const found: number[] = []
+  const exact = priceMap[name]
+  if (exact && exact > 0) found.push(exact)
+  for (const suffix of WEAR_SUFFIXES) {
+    const price = priceMap[baseName + suffix]
+    if (price && price > 0) found.push(price)
+  }
+  if (found.length === 0) return undefined
+  return Math.min(...found)
+}
+
+/** Lowest listed wear for a skin, in TRY. Used by the category menu's "from" price. */
+export function getMarketFloorPriceTry(marketHashName?: string): number | null {
+  if (!marketHashName) return null
+  const candidates = marketHashName.startsWith("★ ")
+    ? [marketHashName]
+    : [marketHashName, `★ ${marketHashName}`]
+  for (const name of candidates) {
+    for (const alias of priceAliases(name)) {
+      const usd = floorForName(alias)
+      if (!usd || usd <= 0) continue
+      const tryAmount = roundMoney(tryFromUsd(usd))
+      if (tryAmount > 0) return tryAmount
+    }
+  }
+  return null
+}
+
 /** Compare listing TRY price to Steam reference. Positive discount = cheaper, negative = premium. */
 export function computeMarketDiscount(
   listingPriceTry: number,

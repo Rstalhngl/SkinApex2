@@ -102,6 +102,8 @@ test("category nav sits under the header and filters by weapon", () => {
     assert.match(nav, new RegExp(`"${key}"`))
   }
   assert.match(nav, /nav\.browse/)
+  assert.match(nav, /cursor-default/)
+  assert.match(nav, /data-weapon-panel/)
   assert.match(nav, /WEAPONS_BY_CATEGORY/)
   assert.match(page, /<CategoryNav/)
   assert.match(page, /stickyRef/)
