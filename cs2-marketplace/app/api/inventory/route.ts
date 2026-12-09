@@ -19,11 +19,11 @@ import { publishListingsChanged } from "@/lib/ws-publish"
 import { isSession, requireSession } from "@/lib/api-auth"
 
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
-const INV_RESPONSE_CACHE_MS = 900_000
+const INV_RESPONSE_CACHE_MS = 60_000
 const INV_STALE_MAX_MS = 45 * 60_000
 const INV_SNAPSHOT_STALE_MAX_MS = 24 * 60 * 60_000
 const INV_LOAD_TIMEOUT_MS = 12_000
-const MIN_STEAM_FETCH_GAP_MS = Number(process.env.STEAM_INVENTORY_USER_GAP_MS) || 120_000
+const MIN_STEAM_FETCH_GAP_MS = Number(process.env.STEAM_INVENTORY_USER_GAP_MS) || 0
 
 type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
 const invResponseCache = new Map<string, InvCacheEntry>()

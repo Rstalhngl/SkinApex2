@@ -8,28 +8,23 @@ const PAGE_SIZE = 2000
 const STEAM_FETCH_MS = 8_000
 const CURL_MAX_TIME_SEC = "8"
 const CURL_KILL_MS = 10_000
-const MIN_GAP_MS = Number(process.env.STEAM_INVENTORY_GAP_MS) || 5_000
-const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 800
-const STEAM_429_COOLDOWN_MS = Number(process.env.STEAM_INVENTORY_COOLDOWN_MS) || 15 * 60_000
+const MIN_GAP_MS = Number(process.env.STEAM_INVENTORY_GAP_MS) || 0
+const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 250
 
-let steam429Until = 0
+/**
+ * steamcommunity.com answers a normal browser immediately and returns 429
+ * for the old "Valve/Steam HTTP Client" agent. Marketplaces use a browser agent.
+ */
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 let lastFetchAt = 0
 let lastFetchSteamId: string | null = null
 let fetchChain: Promise<void> = Promise.resolve()
 
-/** Milliseconds until Steam inventory calls are allowed again after a 429. */
+/** Kept for callers. Inventory loads are not blocked after a single Steam 429. */
 export function getSteamInventoryRateLimitRemainingMs(): number {
-  return Math.max(0, steam429Until - Date.now())
-}
-
-function markSteam429Cooldown(): void {
-  steam429Until = Date.now() + STEAM_429_COOLDOWN_MS
-}
-
-function ensureSteamInventoryAllowed(): void {
-  if (getSteamInventoryRateLimitRemainingMs() > 0) {
-    throw new Error("steam_429")
-  }
+  return 0
 }
 
 /** Serialize Steam Community inventory calls — one IP, strict rate limits. */
@@ -109,11 +104,13 @@ async function curlInventoryOnce(url: string, steamId: string): Promise<SteamInv
       "-w",
       "\n%{http_code}",
       "-H",
-      "User-Agent: Valve/Steam HTTP Client 1.0",
+      `User-Agent: ${BROWSER_UA}`,
       "-H",
-      "Accept: application/json",
+      "Accept: application/json, text/javascript, */*; q=0.01",
       "-H",
-      `Referer: https://steamcommunity.com/profiles/${steamId}/inventory/`,
+      "Accept-Language: en-US,en;q=0.9",
+      "-H",
+      `Referer: https://steamcommunity.com/profiles/${steamId}/inventory`,
       url,
     ],
     { maxBuffer: 32 * 1024 * 1024, timeout: CURL_KILL_MS },
@@ -146,9 +143,7 @@ async function fetchInventoryJsonViaCurl(url: string, steamId: string): Promise<
   try {
     return await curlInventoryOnce(url, steamId)
   } catch (e: unknown) {
-    const err = curlFailure(e)
-    if (err.message === "steam_429") markSteam429Cooldown()
-    throw err
+    throw curlFailure(e)
   }
 }
 
@@ -188,7 +183,6 @@ async function fetchInventoryJson(
   steamId: string,
   startAssetId?: string,
 ): Promise<SteamInventoryPageRaw> {
-  ensureSteamInventoryAllowed()
   const params = new URLSearchParams({ l: "english", count: String(PAGE_SIZE) })
   if (startAssetId) params.set("start_assetid", startAssetId)
 
@@ -204,46 +198,34 @@ async function fetchInventoryJson(
     if (msg === "private") throw e
   }
 
-  // On VPS, Node fetch often gets steam_429 while /usr/bin/curl returns 200 (same as manual SSH test).
-  const useCurlFirst =
-    process.env.STEAM_INVENTORY_CURL !== "false" &&
-    (process.env.NODE_ENV === "production" || process.env.STEAM_INVENTORY_CURL === "true")
-
-  if (useCurlFirst) {
-    try {
-      return await fetchInventoryJsonViaCurl(url, steamId)
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e)
-      if (msg === "steam_429") markSteam429Cooldown()
-      if (msg === "private" || (msg.startsWith("steam_") && msg !== "steam_unavailable")) throw e
-    }
-  }
-
   const headers = {
-    "User-Agent": "Valve/Steam HTTP Client 1.0",
-    Accept: "application/json, text/plain, */*",
-    Referer: `https://steamcommunity.com/profiles/${steamId}/inventory/`,
+    "User-Agent": BROWSER_UA,
+    Accept: "application/json, text/javascript, */*; q=0.01",
+    "Accept-Language": "en-US,en;q=0.9",
+    Referer: `https://steamcommunity.com/profiles/${steamId}/inventory`,
   }
 
-  const res = await fetch(url, {
-    headers,
-    cache: "no-store",
-    signal: AbortSignal.timeout(STEAM_FETCH_MS),
-  })
+  try {
+    const res = await fetch(url, {
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(STEAM_FETCH_MS),
+    })
 
-  if (res.status === 429 || res.status === 503) throw new Error(res.status === 429 ? "steam_429" : "steam_503")
-  if (res.status === 403 || res.status === 401) throw new Error("private")
-  if (!res.ok) throw new Error(`steam_${res.status}`)
+    if (res.status === 403 || res.status === 401) throw new Error("private")
+    if (res.status === 429 || res.status === 503) throw new Error(res.status === 429 ? "steam_429" : "steam_503")
+    if (!res.ok) throw new Error(`steam_${res.status}`)
 
-  const buffer = Buffer.from(await res.arrayBuffer())
-  const encoding = res.headers.get("content-encoding") || ""
-  const jsonStr = decodeBody(buffer, encoding)
-
-  if (!jsonStr || jsonStr.trim() === "null") {
-    throw new Error(res.status === 429 ? "steam_429" : "steam_unavailable")
+    const buffer = Buffer.from(await res.arrayBuffer())
+    const encoding = res.headers.get("content-encoding") || ""
+    const jsonStr = decodeBody(buffer, encoding)
+    if (!jsonStr || jsonStr.trim() === "null") throw new Error("steam_429")
+    return parseInventoryJson(jsonStr)
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg === "private") throw e
+    return fetchInventoryJsonViaCurl(url, steamId)
   }
-
-  return parseInventoryJson(jsonStr)
 }
 
 export async function fetchSteamInventoryPage<TAsset, TDesc>(
