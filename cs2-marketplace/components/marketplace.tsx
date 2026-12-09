@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { LifeBuoy, SlidersHorizontal, Tag } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -17,10 +18,10 @@ import { InspectDialog } from "@/components/inspect-dialog"
 import { SellDialog } from "@/components/sell-dialog"
 import { OfferDialog } from "@/components/offer-dialog"
 import { listingToSkin } from "@/lib/listing-to-skin"
-import { categoryOf, type Skin } from "@/lib/skins"
+import { categoryOf, type CategoryKey, type Skin } from "@/lib/skins"
 import { useCurrency } from "@/lib/currency"
 import { useI18n } from "@/lib/i18n"
-import { cancelListing, getActiveListings, subscribeListings, syncListings, type Listing } from "@/lib/listings"
+import { getActiveListings, subscribeListings, syncListings, type Listing } from "@/lib/listings"
 import { ListingSortControl } from "@/components/listing-sort-control"
 import { SearchBarIcon, searchBarIconBoxClass } from "@/components/search-bar-icons"
 import { useTypedSearchPlaceholder } from "@/components/search-placeholder"
@@ -45,7 +46,12 @@ const DEFAULT_FILTERS: Filters = {
 
 const PAGE_SIZE = 48
 import { SUPPORT_EMAIL } from "@/lib/support-contact"
-import { apiFetch } from "@/lib/api-client"
+
+const CATEGORY_KEYS = new Set<CategoryKey>(["rifle", "smg", "pistol", "heavy", "knife", "glove", "sticker", "music", "agent"])
+
+function readCategory(value: string | null): CategoryKey | null {
+  return value && CATEGORY_KEYS.has(value as CategoryKey) ? (value as CategoryKey) : null
+}
 
 function EmptyMarketplace({
   onReset,
@@ -87,30 +93,12 @@ function EmptyMarketplace({
   )
 }
 
-export function Marketplace() {
+export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
   const { t } = useI18n()
   useCurrency()
+  const router = useRouter()
+  const params = useSearchParams()
   const { steamProfile, isLoadingItems, isLoggedIn, priceRevision } = useMarket()
-
-  const openListFromEmpty = () => {
-    if (!isLoggedIn) {
-      void apiFetch("/api/auth/ws-token")
-        .then((r) => r.json())
-        .then((d: { token?: string }) => {
-          const origin = encodeURIComponent(window.location.origin)
-          const token = d.token ?? ""
-          window.location.href =
-            `/api/auth/steam?origin=${origin}` +
-            (token ? `&_ingress_token=${encodeURIComponent(token)}` : "")
-        })
-        .catch(() => {
-          window.location.href = `/api/auth/steam?origin=${encodeURIComponent(window.location.origin)}`
-        })
-      return
-    }
-    const el = document.querySelector<HTMLElement>("[data-inventory-trigger]")
-    el?.click()
-  }
 
   const [listings, setListings] = useState<Listing[]>(() => getActiveListings())
   const [loading, setLoading] = useState(true)
@@ -126,16 +114,20 @@ export function Marketplace() {
     return () => { active = false; unsub() }
   }, [])
 
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS)
-  const [screen, setScreen] = useState<"home" | "market">("home")
+  const [filters, setFilters] = useState<Filters>(() => ({
+    ...DEFAULT_FILTERS,
+    category: view === "market" ? readCategory(params.get("category")) : null,
+    weapon: view === "market" ? params.get("weapon") : null,
+  }))
   const [myListingsOnly, setMyListingsOnly] = useState(false)
-  const [search, setSearch] = useState("")
+  const [search, setSearch] = useState(view === "market" ? params.get("q") ?? "" : "")
   const typedSearch = useTypedSearchPlaceholder(search.trim().length === 0)
   const [inspecting, setInspecting] = useState<Skin | null>(null)
   const [selling, setSelling] = useState<Skin | null>(null)
   const [offering, setOffering] = useState<Skin | null>(null)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const stickyRef = useRef<HTMLDivElement>(null)
+  const openedInspect = useRef<string | null>(null)
   const [stickyOffset, setStickyOffset] = useState(104)
 
   useEffect(() => {
@@ -217,15 +209,15 @@ export function Marketplace() {
     setVisibleCount(PAGE_SIZE)
   }
 
-  const handleDelist = async (skin: Skin) => {
-    if (!skin.listingId || !steamProfile?.steamId) return
-    const ok = await cancelListing(skin.listingId)
-    if (ok) {
-      toast.success(t("sell.unpublished"))
-    } else {
-      toast.error(t("sell.unpublishFailed"))
-    }
-  }
+  useEffect(() => {
+    if (view !== "market") return
+    const id = params.get("inspect")
+    if (!id || openedInspect.current === id) return
+    const skin = allSkins.find((item) => item.listingId === id || item.id === id)
+    if (!skin) return
+    openedInspect.current = id
+    setInspecting(skin)
+  }, [view, params, allSkins])
 
   return (
     <div className="min-h-screen bg-[#0B0D14] pb-16">
@@ -233,11 +225,13 @@ export function Marketplace() {
       <LiveTicker />
       <div ref={stickyRef} className="sticky top-0 z-50">
         <SiteHeader
-          onResetFilters={() => { resetFilters(); setMyListingsOnly(false); setScreen("home") }}
-          onMarket={() => setScreen("market")}
-          onSell={() => { setScreen("market"); openListFromEmpty() }}
-          search={screen === "home" ? search : undefined}
-          onSearch={screen === "home" ? (value) => { setSearch(value); setVisibleCount(PAGE_SIZE) } : undefined}
+          onResetFilters={() => {
+            resetFilters()
+            setMyListingsOnly(false)
+            if (view !== "home") router.push("/")
+          }}
+          search={view === "home" ? search : undefined}
+          onSearch={view === "home" ? (value) => { setSearch(value); setVisibleCount(PAGE_SIZE) } : undefined}
           onShowMyListings={() => {
             if (!steamProfile?.steamId) {
               toast.error(t("offer.loginRequired"))
@@ -251,7 +245,15 @@ export function Marketplace() {
           category={filters.category}
           weapon={filters.weapon}
           onChange={(next) => {
-            setScreen("market")
+            if (view === "home") {
+              const query = new URLSearchParams()
+              if (next.category) query.set("category", next.category)
+              if (next.weapon) query.set("weapon", next.weapon)
+              if (next.query) query.set("q", next.query)
+              const suffix = query.toString()
+              router.push(suffix ? `/market?${suffix}` : "/market")
+              return
+            }
             setFilters((current) => ({ ...current, category: next.category, weapon: next.weapon }))
             if (next.query !== undefined) setSearch(next.query)
             setVisibleCount(PAGE_SIZE)
@@ -259,18 +261,15 @@ export function Marketplace() {
         />
       </div>
 
-      {screen === "home" ? (
+      {view === "home" ? (
         <HomeScreen
           listings={allSkins}
-          onBrowse={() => setScreen("market")}
+          onBrowse={() => router.push("/market")}
           onOpenListing={(skin) => {
-            setScreen("market")
-            setInspecting(skin)
+            const id = skin.listingId ?? skin.id
+            router.push(id ? `/market?inspect=${encodeURIComponent(id)}` : "/market")
           }}
-          onSell={() => {
-            setScreen("market")
-            openListFromEmpty()
-          }}
+          onSell={() => router.push("/sell")}
         />
       ) : (
       <div className="mx-auto grid w-full max-w-[1296px] gap-6 px-6 py-6 md:grid-cols-[260px_1fr]">
@@ -404,7 +403,7 @@ export function Marketplace() {
             <EmptyMarketplace
               onReset={resetFilters}
               hasFilters={activeFilters}
-              onListCta={openListFromEmpty}
+              onListCta={() => router.push("/sell")}
               isLoggedIn={isLoggedIn}
             />
           ) : (
@@ -416,7 +415,6 @@ export function Marketplace() {
                     skin={skin}
                     onInspect={setInspecting}
                     onOffer={setOffering}
-                    onDelist={handleDelist}
                   />
                 ))}
               </div>

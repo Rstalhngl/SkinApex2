@@ -1,6 +1,6 @@
 "use client"
 
-import { ExternalLink, Handshake, Heart, Tag, XCircle } from "lucide-react"
+import { ExternalLink, Handshake, Heart, Tag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, isOwnListing, steamMarketUrl } from "@/lib/skins"
@@ -15,13 +15,11 @@ export function SkinCard({
   onInspect,
   onSell,
   onOffer,
-  onDelist,
 }: {
   skin: Skin
   onInspect: (skin: Skin) => void
   onSell?: (skin: Skin) => void
   onOffer?: (skin: Skin) => void
-  onDelist?: (skin: Skin) => void
 }) {
   const { addToCart, toggleWishlist, isWished, isInCart, listedSkins, steamProfile } = useMarket()
   const { t } = useI18n()
@@ -152,13 +150,9 @@ export function SkinCard({
 
       <div className="mt-3 flex flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
         {isMyListing ? (
-          <Button
-            onClick={() => onDelist?.(skin)}
-            className="h-8 w-full cursor-pointer border border-destructive/30 bg-destructive/10 text-xs font-semibold text-destructive transition-colors hover:border-destructive hover:bg-destructive hover:text-white"
-          >
-            <XCircle className="mr-1 h-3 w-3 shrink-0" />
-            <span className="truncate">{t("sell.unpublish")}</span>
-          </Button>
+          <div className="flex min-h-11 w-full items-center justify-center rounded-[12px] border border-[#232839] bg-[#1A1F33] text-sm font-semibold text-[#C6F432]">
+            {t("sell.yourListing")}
+          </div>
         ) : isOwned ? (
           <Button
             onClick={() => onSell?.(skin)}

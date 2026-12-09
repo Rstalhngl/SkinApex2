@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useTheme } from "next-themes"
 import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
 import { Banknote, ChevronDown, ExternalLink, Gavel, Globe, Handshake, LogOut, Moon, Package, PackageCheck, Plus, Search, Settings, Sun, User, Wallet } from "lucide-react"
 import {
   DropdownMenu,
@@ -28,25 +29,26 @@ import { WalletBalance } from "@/components/wallet-balance"
 import { CurrencySwitch } from "@/components/currency-switch"
 import { LANGS, useI18n } from "@/lib/i18n"
 import { apiFetch } from "@/lib/api-client"
+import { startSteamLogin } from "@/lib/steam-login"
 import { cn } from "@/lib/utils"
 
 export function SiteHeader({
   onResetFilters,
   onShowMyListings,
-  onMarket,
-  onSell,
   search,
   onSearch,
 }: {
   onResetFilters: () => void
   onShowMyListings: () => void
-  onMarket?: () => void
-  onSell?: () => void
   search?: string
   onSearch?: (value: string) => void
 }) {
   const { wallet, isLoggedIn, steamProfile, logout } = useMarket()
   const { lang, setLang, t } = useI18n()
+  const pathname = usePathname()
+  const router = useRouter()
+  const marketOn = pathname === "/market"
+  const sellOn = pathname === "/sell"
   const { resolvedTheme, setTheme } = useTheme()
   const [depositOpen, setDepositOpen] = useState(false)
   const [tradeUrlOpen, setTradeUrlOpen] = useState(false)
@@ -97,16 +99,26 @@ export function SiteHeader({
           </span>
           <span className="font-display text-xl font-bold tracking-tight text-[#EEF0F7]">SkinApex</span>
         </button>
-        {onMarket && (
-          <button type="button" onClick={onMarket} className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-[#EEF0F7]">
-            {t("header.market")}
-          </button>
-        )}
-        {onSell && (
-          <button type="button" onClick={onSell} className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-[#9AA1B5] hover:text-[#EEF0F7]">
-            {t("header.sell")}
-          </button>
-        )}
+        <Link
+          href="/market"
+          aria-current={marketOn ? "page" : undefined}
+          className={cn(
+            "inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold",
+            marketOn ? "text-[#C6F432]" : "text-[#EEF0F7]",
+          )}
+        >
+          {t("header.market")}
+        </Link>
+        <Link
+          href="/sell"
+          aria-current={sellOn ? "page" : undefined}
+          className={cn(
+            "inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold",
+            sellOn ? "text-[#C6F432]" : "text-[#9AA1B5] hover:text-[#EEF0F7]",
+          )}
+        >
+          {t("header.sell")}
+        </Link>
         {onSearch && (
           <label className="relative mx-auto hidden min-h-11 min-w-0 flex-1 items-center md:flex">
             <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#9AA1B5]" />
@@ -114,7 +126,9 @@ export function SiteHeader({
               value={search ?? ""}
               onChange={(event) => onSearch(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Enter") onMarket?.()
+                if (event.key !== "Enter") return
+                const value = event.currentTarget.value.trim()
+                router.push(value ? `/market?q=${encodeURIComponent(value)}` : "/market")
               }}
               placeholder={t("search.placeholder")}
               aria-label={t("search.placeholder")}
@@ -127,13 +141,7 @@ export function SiteHeader({
           {!isLoggedIn && (
             <button
               type="button"
-              onClick={() => {
-                const params = new URLSearchParams(window.location.search)
-                const token = params.get("_ingress_token")
-                const origin = encodeURIComponent(window.location.origin)
-                const url = `/api/auth/steam?origin=${origin}` + (token ? `&_ingress_token=${encodeURIComponent(token)}` : "")
-                window.location.href = url
-              }}
+              onClick={startSteamLogin}
               className="flex min-h-11 items-center gap-2 rounded-[12px] border border-[#232839] bg-[#12151F] px-3 text-xs font-semibold text-[#EEF0F7]"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#66c0f4]" fill="currentColor" aria-hidden="true">
