@@ -110,6 +110,21 @@ test("category nav sits under the header and filters by weapon", () => {
   assert.match(page, /stickyRef/)
 })
 
+test("snow falls only during meteorological winter", async () => {
+  const winter = await import(pathToFileURL(join(root, "lib/winter.ts")).href)
+  assert.equal(winter.isWinterSeason(new Date(2026, 11, 1)), true)
+  assert.equal(winter.isWinterSeason(new Date(2026, 11, 10)), true)
+  assert.equal(winter.isWinterSeason(new Date(2027, 0, 15)), true)
+  assert.equal(winter.isWinterSeason(new Date(2027, 1, 28)), true)
+  assert.equal(winter.isWinterSeason(new Date(2027, 2, 1)), false)
+  assert.equal(winter.isWinterSeason(new Date(2026, 10, 30)), false)
+  assert.equal(winter.isWinterSeason(new Date(2026, 6, 1)), false)
+  const ui = readFileSync(join(root, "components/snowfall.tsx"), "utf8")
+  assert.match(ui, /isWinterSeason/)
+  assert.match(ui, /pointer-events-none/)
+  assert.match(ui, /prefers-reduced-motion/)
+})
+
 test("charm prices use the souvenir market name and kuruş commission", async () => {
   const prices = readFileSync(join(root, "lib/cs2-api.ts"), "utf8")
   assert.match(prices, /Souvenir Charm \|/)

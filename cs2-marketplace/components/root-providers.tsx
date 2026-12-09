@@ -3,6 +3,7 @@
 import { AiChat } from "@/components/ai-chat"
 import { CookieBanner } from "@/components/cookie-banner"
 import { RadixPointerFix } from "@/components/radix-pointer-fix"
+import { Snowfall } from "@/components/snowfall"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { CurrencyProvider } from "@/lib/currency"
@@ -14,6 +15,7 @@ export function RootProviders({ children }: { children: React.ReactNode }) {
       <I18nProvider>
         <CurrencyProvider>
         {children}
+        <Snowfall />
         <Toaster position="bottom-right" />
         <CookieBanner />
         <AiChat />
