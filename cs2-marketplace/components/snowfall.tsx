@@ -14,7 +14,7 @@ type Flake = {
 }
 
 function makeFlakes(width: number, height: number): Flake[] {
-  const count = Math.min(140, Math.max(40, Math.round(width / 14)))
+  const count = Math.min(70, Math.max(22, Math.round(width / 26)))
   return Array.from({ length: count }, () => spawn(width, height, true))
 }
 
@@ -23,9 +23,9 @@ function spawn(width: number, height: number, anywhere: boolean): Flake {
   return {
     x: Math.random() * width,
     y: anywhere ? Math.random() * height : -8,
-    r: 0.6 + depth * 1.8,
-    speed: 0.35 + depth * 0.9,
-    drift: 0.15 + Math.random() * 0.45,
+    r: 0.5 + depth * 1.4,
+    speed: 0.16 + depth * 0.38,
+    drift: 0.08 + Math.random() * 0.22,
     phase: Math.random() * Math.PI * 2,
     opacity: 0.35 + depth * 0.45,
   }
