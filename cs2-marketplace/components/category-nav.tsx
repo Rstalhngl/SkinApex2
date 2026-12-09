@@ -1,12 +1,20 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { getMarketFloorPriceTry } from "@/lib/cs2-api"
 import { CATEGORIES, WEAPONS_BY_CATEGORY, formatPrice, type CategoryKey } from "@/lib/skins"
 import { WEAPON_COVERS } from "@/lib/weapon-covers"
+import {
+  compareSkinPrice,
+  loadWeaponCatalog,
+  phaseRank,
+  skinFloorPrice,
+  skinLabel,
+  type WeaponCatalogEntry,
+} from "@/lib/weapon-catalog"
 import { cn } from "@/lib/utils"
 
 const NAV_CATEGORIES: CategoryKey[] = [
@@ -27,6 +35,8 @@ function shortWeaponName(name: string): string {
   return name.replace(/ Knife$/, "").replace(/ Gloves$/, "")
 }
 
+const SILHOUETTE = "object-contain opacity-30 [filter:brightness(0)_invert(1)]"
+
 function typeChipClass(selected: boolean): string {
   return cn(
     "shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
@@ -43,7 +53,7 @@ export function CategoryNav({
 }: {
   category: CategoryKey | null
   weapon: string | null
-  onChange: (next: { category: CategoryKey | null; weapon: string | null }) => void
+  onChange: (next: { category: CategoryKey | null; weapon: string | null; query?: string }) => void
 }) {
   const { t } = useI18n()
   const [openKey, setOpenKey] = useState<CategoryKey | null>(null)
@@ -103,11 +113,13 @@ export function CategoryNav({
           label={t(`category.${openKey}`)}
           selectedWeapon={category === openKey ? weapon : null}
           onAll={() => {
-            onChange({ category: openKey, weapon: null })
-            setOpenKey(null)
+            onChange({ category: openKey, weapon: null, query: "" })
           }}
           onWeapon={(next) => {
-            onChange({ category: openKey, weapon: next })
+            onChange({ category: openKey, weapon: next, query: "" })
+          }}
+          onSkin={(weaponName, name) => {
+            onChange({ category: openKey, weapon: weaponName, query: name })
             setOpenKey(null)
           }}
         />
@@ -122,25 +134,58 @@ function WeaponPanel({
   selectedWeapon,
   onAll,
   onWeapon,
+  onSkin,
 }: {
   categoryKey: CategoryKey
   label: string
   selectedWeapon: string | null
   onAll: () => void
   onWeapon: (weapon: string) => void
+  onSkin: (weapon: string, skin: string) => void
 }) {
   const { t } = useI18n()
   const { priceRevision } = useMarket()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)
+  const [catalog, setCatalog] = useState<Record<string, WeaponCatalogEntry> | null>(null)
 
   const weapons = [...WEAPONS_BY_CATEGORY[categoryKey]].sort((a, b) => a.localeCompare(b, "en"))
   const cards = weapons.filter((name) => WEAPON_COVERS[name])
+  const weaponEntry = selectedWeapon ? catalog?.[selectedWeapon] : undefined
+
+  useEffect(() => {
+    let live = true
+    loadWeaponCatalog()
+      .then((data) => {
+        if (live) setCatalog(data)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const skins = useMemo(() => {
+    if (!selectedWeapon || !weaponEntry) return []
+    return weaponEntry.skins
+      .map((skin) => ({ skin, price: priceRevision >= 0 ? skinFloorPrice(selectedWeapon, skin) : null }))
+      .sort(
+        (a, b) =>
+          compareSkinPrice(a.price, b.price) ||
+          phaseRank(b.skin.phase) - phaseRank(a.skin.phase) ||
+          skinLabel(a.skin).localeCompare(skinLabel(b.skin)),
+      )
+  }, [selectedWeapon, weaponEntry, priceRevision])
+
+  const silhouette =
+    (selectedWeapon && (weaponEntry?.base || weaponEntry?.skins[0]?.image)) || CATEGORY_ICON[categoryKey]
+  const viewTitle = selectedWeapon ? shortWeaponName(selectedWeapon) : label
 
   useEffect(() => {
     const el = scrollerRef.current
     if (!el) return
+    el.scrollTo({ left: 0 })
     const update = () => {
       setCanPrev(el.scrollLeft > 8)
       setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 8)
@@ -153,7 +198,7 @@ function WeaponPanel({
       el.removeEventListener("scroll", update)
       observer.disconnect()
     }
-  }, [categoryKey])
+  }, [categoryKey, selectedWeapon, skins.length])
 
   const scrollBy = (direction: number) => {
     scrollerRef.current?.scrollBy({ left: direction * 340, behavior: "smooth" })
@@ -195,22 +240,54 @@ function WeaponPanel({
         >
           <button
             type="button"
-            onClick={onAll}
-            className="group relative h-[188px] w-[148px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
+            data-view-all
+            onClick={selectedWeapon ? () => onWeapon(selectedWeapon) : onAll}
+            className="relative h-[188px] w-[148px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
           >
-            <span className="absolute left-3 top-3 text-sm font-semibold text-white">{t("nav.all")}</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={CATEGORY_ICON[categoryKey]}
-              alt=""
-              className="absolute inset-x-4 top-10 h-[92px] w-[calc(100%-2rem)] object-contain opacity-80 transition-transform duration-200 group-hover:scale-105"
-            />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-3 pb-3 pt-8">
-              <span className="block text-sm font-semibold text-white">{label}</span>
+            <span className="absolute left-3 top-3 z-10">
+              <span className="block text-sm font-semibold text-white">{viewTitle}</span>
               <span className="block text-xs text-white/60">{t("nav.viewAll")}</span>
             </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={silhouette}
+              alt=""
+              referrerPolicy="no-referrer"
+              className={cn("absolute inset-x-4 bottom-3 top-14 h-auto w-[calc(100%-2rem)]", SILHOUETTE)}
+            />
           </button>
-          {cards.map((name) => {
+          {selectedWeapon
+            ? skins.map(({ skin, price }) => {
+                const name = skinLabel(skin)
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => onSkin(selectedWeapon, name)}
+                    className="group relative h-[188px] w-[168px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={skin.image}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-x-2 top-2 h-[118px] w-[calc(100%-1rem)] object-contain transition-transform duration-200 group-hover:scale-105"
+                    />
+                    <span
+                      className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-10"
+                      style={{ background: `linear-gradient(to top, ${skin.color}99 0%, ${skin.color}22 42%, transparent 100%)` }}
+                    >
+                      <span className="block truncate text-sm font-semibold text-white">{name}</span>
+                      {price != null && (
+                        <span className="block truncate text-[11px] text-white/65">
+                          {t("nav.fromPrice", { price: formatPrice(price) })}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                )
+              })
+            : cards.map((name) => {
             const cover = WEAPON_COVERS[name]
             const hash = `${name} | ${cover.skin}`
             const floor = priceRevision >= 0 ? getMarketFloorPriceTry(hash) : null

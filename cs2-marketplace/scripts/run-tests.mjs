@@ -125,6 +125,19 @@ test("snow falls only during meteorological winter", async () => {
   assert.match(ui, /prefers-reduced-motion/)
 })
 
+test("weapon skins sort from most expensive to cheapest", async () => {
+  const catalog = await import(pathToFileURL(join(root, "lib/skin-order.ts")).href)
+  assert.equal(catalog.compareSkinPrice(10, 2), -8)
+  assert.equal(catalog.compareSkinPrice(2, 10), 8)
+  assert.equal(catalog.compareSkinPrice(null, 10), 1)
+  assert.equal(catalog.compareSkinPrice(10, null), -1)
+  assert.equal(catalog.skinLabel({ pattern: "Doppler", phase: "Ruby", image: "", color: "" }), "Doppler (Ruby)")
+  assert.ok(catalog.phaseRank("Black Pearl") > catalog.phaseRank("Phase 1"))
+  const ui = readFileSync(join(root, "components/category-nav.tsx"), "utf8")
+  assert.match(ui, /brightness\(0\)_invert\(1\)/)
+  assert.match(ui, /loadWeaponCatalog/)
+})
+
 test("charm prices use the souvenir market name and kuruş commission", async () => {
   const prices = readFileSync(join(root, "lib/cs2-api.ts"), "utf8")
   assert.match(prices, /Souvenir Charm \|/)

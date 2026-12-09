@@ -237,7 +237,8 @@ export function Marketplace() {
           category={filters.category}
           weapon={filters.weapon}
           onChange={(next) => {
-            setFilters((current) => ({ ...current, ...next }))
+            setFilters((current) => ({ ...current, category: next.category, weapon: next.weapon }))
+            if (next.query !== undefined) setSearch(next.query)
             setVisibleCount(PAGE_SIZE)
           }}
         />
