@@ -23,6 +23,7 @@ import { ProfileSheet } from "@/components/profile-sheet"
 import { InventorySheet } from "@/components/inventory-sheet"
 import { useMarket } from "@/components/market-provider"
 import { CURRENT_USER, formatPrice, steamInventoryUrl, steamProfileUrl } from "@/lib/skins"
+import { usableSteamName } from "@/lib/steam-name"
 import { WalletBalance } from "@/components/wallet-balance"
 import { LANGS, useI18n } from "@/lib/i18n"
 import { apiFetch } from "@/lib/api-client"
@@ -59,7 +60,9 @@ export function SiteHeader({
   }, [isLoggedIn])
   const isDark = !mounted || resolvedTheme === "dark"
 
-  const displayName = steamProfile?.steamName ?? steamProfile?.steamId ?? t("header.guestName")
+  const displayName = steamProfile
+    ? usableSteamName(steamProfile.steamName, steamProfile.steamId) ?? t("profile.unnamed")
+    : t("header.guestName")
   const displayAvatar = steamProfile?.steamAvatar ?? null
 
   return (

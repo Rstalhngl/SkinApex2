@@ -28,6 +28,7 @@ import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { OrdersPanel } from "@/components/orders-panel"
 import { formatPrice, steamProfileUrl } from "@/lib/skins"
+import { usableSteamName } from "@/lib/steam-name"
 import { listingErrorMessage } from "@/lib/listing-errors"
 import { fetchWalletData, fetchWithdrawals, type WalletTransaction, type WithdrawalRecord, type WithdrawalStatus } from "@/lib/user-data-client"
 import type { InventoryItem } from "@/lib/inventory-types"
@@ -76,6 +77,8 @@ function ProfileTab() {
 
   if (!isLoggedIn || !steamProfile) return null
 
+  const displayName = usableSteamName(steamProfile.steamName, steamProfile.steamId) ?? t("profile.unnamed")
+
   return (
     <div className="flex flex-col items-center gap-4 p-6 text-center">
       <div className="relative">
@@ -98,7 +101,7 @@ function ProfileTab() {
       </div>
 
       <div>
-        <h2 className="text-lg font-bold text-foreground">{steamProfile.steamName ?? steamProfile.steamId}</h2>
+        <h2 className="text-lg font-bold text-foreground">{displayName}</h2>
         <p className="text-xs text-muted-foreground">Steam ID: {steamProfile.steamId}</p>
       </div>
 

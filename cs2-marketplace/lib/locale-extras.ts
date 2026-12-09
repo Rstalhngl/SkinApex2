@@ -9,6 +9,7 @@ const SUPPORT = SUPPORT_EMAIL
 /** Chat + missing footer/support strings merged into each language dict. */
 export const LOCALE_EXTRAS: Record<Lang, Dict> = {
   en: {
+    "profile.unnamed": "Steam user",
     "home.welcomeTitle": "CS2 skin marketplace",
     "home.welcomeBody": "Sign in with Steam, list an item from your inventory, and buyers pay from their wallet. Delivery is a Steam trade.",
     "footer.trustSteam": "Sign in with Steam",
@@ -66,6 +67,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
       "Sellers must deliver within **2 hours**. Disputes go through support. Steam OpenID login only.",
   },
   tr: {
+    "profile.unnamed": "Steam kullanıcısı",
     "home.welcomeTitle": "CS2 skin pazarı",
     "home.welcomeBody": "Steam ile giriş yap, envanterinden ilan ver, alıcı bakiyesiyle öder. Teslimat Steam takasıdır.",
     "footer.trustSteam": "Steam ile giriş",
@@ -121,6 +123,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
       "**2 saat** teslimat süresi ve destek talepleri ile güvenlik sağlanır.",
   },
   de: {
+    "profile.unnamed": "Steam-Nutzer",
     "home.welcomeTitle": "CS2-Skin-Marktplatz",
     "home.welcomeBody": "Mit Steam anmelden, Gegenstand aus dem Inventar listen, Käufer zahlen mit Guthaben. Lieferung per Steam-Trade.",
     "footer.trustSteam": "Anmeldung mit Steam",
@@ -175,6 +178,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Lieferung binnen **2 Stunden**. Steam OpenID-Login.",
   },
   ru: {
+    "profile.unnamed": "Пользователь Steam",
     "home.welcomeTitle": "Маркет CS2-скинов",
     "home.welcomeBody": "Войдите через Steam, выставьте предмет из инвентаря. Оплата с баланса, доставка обменом Steam.",
     "footer.trustSteam": "Вход через Steam",
@@ -228,6 +232,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Доставка за **2 часа**. Вход через Steam OpenID.",
   },
   pl: {
+    "profile.unnamed": "Użytkownik Steam",
     "home.welcomeTitle": "Rynek skinów CS2",
     "home.welcomeBody": "Zaloguj się przez Steam, wystaw przedmiot z ekwipunku. Płatność z salda, dostawa przez wymianę Steam.",
     "footer.trustSteam": "Logowanie przez Steam",
@@ -281,6 +286,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Dostawa w **2 godz.** Logowanie Steam OpenID.",
   },
   pt: {
+    "profile.unnamed": "Usuário Steam",
     "home.welcomeTitle": "Mercado de skins CS2",
     "home.welcomeBody": "Entre com a Steam, liste um item do inventário. O comprador paga com saldo e a entrega é uma troca Steam.",
     "footer.trustSteam": "Entrar com a Steam",
@@ -334,6 +340,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Entrega em **2 horas**. Login Steam OpenID.",
   },
   es: {
+    "profile.unnamed": "Usuario de Steam",
     "home.welcomeTitle": "Mercado de skins de CS2",
     "home.welcomeBody": "Entra con Steam, publica un objeto del inventario. El comprador paga con saldo y la entrega es un intercambio de Steam.",
     "footer.trustSteam": "Entrar con Steam",
@@ -387,6 +394,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Entrega en **2 horas**. Login Steam OpenID.",
   },
   fr: {
+    "profile.unnamed": "Utilisateur Steam",
     "home.welcomeTitle": "Marché de skins CS2",
     "home.welcomeBody": "Connectez-vous avec Steam, mettez un objet en vente. L'acheteur paie avec son solde, la livraison est un échange Steam.",
     "footer.trustSteam": "Connexion Steam",
@@ -440,6 +448,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Livraison sous **2 h**. Connexion Steam OpenID.",
   },
   zh: {
+    "profile.unnamed": "Steam 用户",
     "home.welcomeTitle": "CS2 皮肤市场",
     "home.welcomeBody": "使用 Steam 登录，从库存上架物品。买家用余额支付，通过 Steam 交易交付。",
     "footer.trustSteam": "使用 Steam 登录",

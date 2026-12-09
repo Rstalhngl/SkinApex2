@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { isAllowedAuthOrigin } from "@/lib/app-config"
 import { sessionCookieOptions, signSession, SESSION_COOKIE } from "@/lib/session"
+import { fetchSteamProfile } from "@/lib/steam-profile"
 
 const STEAM_OPENID = "https://steamcommunity.com/openid/login"
 const STEAM_ID_REGEX = /^https:\/\/steamcommunity\.com\/openid\/id\/(\d+)$/
@@ -21,36 +22,6 @@ function getBaseUrl(request: NextRequest): string | null {
     return new URL(request.url).origin
   }
   return null
-}
-
-async function fetchSteamProfile(steamId: string): Promise<{ name: string | null; avatar: string | null }> {
-  const apiKey = process.env.STEAM_API_KEY
-  if (apiKey) {
-    try {
-      const res = await fetch(
-        `https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=${apiKey}&steamids=${steamId}`,
-      )
-      const data = await res.json()
-      const player = data?.response?.players?.[0]
-      if (player) return { name: player.personaname ?? null, avatar: player.avatarmedium ?? null }
-    } catch {}
-  }
-
-  try {
-    const res = await fetch(`https://steamcommunity.com/profiles/${steamId}/?xml=1`, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-    })
-    const xml = await res.text()
-    const name = xml.match(/<steamID><!\[CDATA\[([^\]]+)\]\]><\/steamID>/)?.[1]
-      || xml.match(/<steamID>([^<]+)<\/steamID>/)?.[1]
-      || null
-    const avatar = xml.match(/<avatarMedium><!\[CDATA\[([^\]]+)\]\]><\/avatarMedium>/)?.[1]
-      || xml.match(/<avatarMedium>([^<]+)<\/avatarMedium>/)?.[1]
-      || null
-    return { name, avatar }
-  } catch {}
-
-  return { name: null, avatar: null }
 }
 
 export async function GET(request: NextRequest) {
