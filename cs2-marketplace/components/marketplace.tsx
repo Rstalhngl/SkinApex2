@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { LifeBuoy, SlidersHorizontal, Tag } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { SiteHeader } from "@/components/site-header"
+import { CategoryNav } from "@/components/category-nav"
 import { LiveTicker } from "@/components/live-ticker"
 import { SiteFooter } from "@/components/site-footer"
 import { FilterSidebar, type Filters, FLOAT_FILTER_MAX, FLOAT_FILTER_MIN, PRICE_FILTER_MAX } from "@/components/filter-sidebar"
@@ -131,6 +132,18 @@ export function Marketplace() {
   const [selling, setSelling] = useState<Skin | null>(null)
   const [offering, setOffering] = useState<Skin | null>(null)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const stickyRef = useRef<HTMLDivElement>(null)
+  const [stickyOffset, setStickyOffset] = useState(104)
+
+  useEffect(() => {
+    const node = stickyRef.current
+    if (!node) return
+    const update = () => setStickyOffset(node.offsetHeight)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   const allSkins = useMemo(() => listings.map(listingToSkin), [listings, isLoadingItems, priceRevision])
 
@@ -208,21 +221,34 @@ export function Marketplace() {
   return (
     <div className="min-h-screen pb-16">
       <LiveTicker />
-      <SiteHeader
-        onResetFilters={() => { resetFilters(); setMyListingsOnly(false) }}
-        onShowMyListings={() => {
-          if (!steamProfile?.steamId) {
-            toast.error(t("offer.loginRequired"))
-            return
-          }
-          resetFilters()
-          setMyListingsOnly(true)
-        }}
-      />
+      <div ref={stickyRef} className="sticky top-0 z-50">
+        <SiteHeader
+          onResetFilters={() => { resetFilters(); setMyListingsOnly(false) }}
+          onShowMyListings={() => {
+            if (!steamProfile?.steamId) {
+              toast.error(t("offer.loginRequired"))
+              return
+            }
+            resetFilters()
+            setMyListingsOnly(true)
+          }}
+        />
+        <CategoryNav
+          category={filters.category}
+          weapon={filters.weapon}
+          onChange={(next) => {
+            setFilters((current) => ({ ...current, ...next }))
+            setVisibleCount(PAGE_SIZE)
+          }}
+        />
+      </div>
 
       <div className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 md:grid-cols-[240px_1fr] md:px-10">
         <aside className="hidden md:block">
-          <div className="scrollbar-skinapex sticky top-[64px] max-h-[calc(100vh-80px)] overflow-y-auto rounded-xl border border-border bg-card p-4">
+          <div
+            className="scrollbar-skinapex sticky overflow-y-auto rounded-xl border border-border bg-card p-4"
+            style={{ top: stickyOffset + 12, maxHeight: `calc(100vh - ${stickyOffset + 24}px)` }}
+          >
             <FilterSidebar
               filters={filters}
               listedItems={allSkins}
@@ -300,7 +326,8 @@ export function Marketplace() {
               )}
               {filters.category && (
                 <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] text-foreground">
-                  {filters.category}
+                  {t(`category.${filters.category}`)}
+                  {filters.weapon ? ` · ${filters.weapon}` : ""}
                 </span>
               )}
               {filters.st && (

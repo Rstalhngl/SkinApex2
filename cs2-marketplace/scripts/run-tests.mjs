@@ -95,6 +95,18 @@ test("cart merges local and server listing ids on login", () => {
   assert.doesNotMatch(providerSrc, /cartListingIdsRef/)
 })
 
+test("category nav sits under the header and filters by weapon", () => {
+  const nav = readFileSync(join(root, "components/category-nav.tsx"), "utf8")
+  const page = readFileSync(join(root, "components/marketplace.tsx"), "utf8")
+  for (const key of ["knife", "glove", "pistol", "rifle", "smg", "heavy", "agent", "sticker", "music"]) {
+    assert.match(nav, new RegExp(`"${key}"`))
+  }
+  assert.match(nav, /nav\.browse/)
+  assert.match(nav, /WEAPONS_BY_CATEGORY/)
+  assert.match(page, /<CategoryNav/)
+  assert.match(page, /stickyRef/)
+})
+
 test("charm prices use the souvenir market name and kuruş commission", async () => {
   const prices = readFileSync(join(root, "lib/cs2-api.ts"), "utf8")
   assert.match(prices, /Souvenir Charm \|/)

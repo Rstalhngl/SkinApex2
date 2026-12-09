@@ -68,7 +68,7 @@ export function SiteHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-50 flex items-center justify-between gap-4 border-b border-border bg-card/85 px-4 py-3 backdrop-blur-md md:px-[4%]">
+      <header className="flex items-center justify-between gap-4 border-b border-border bg-card/85 px-4 py-3 backdrop-blur-md md:px-[4%]">
         <button onClick={onResetFilters} className="group flex items-center gap-3" aria-label={t("header.home")}>
           <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary/15 to-primary/5 ring-1 ring-inset ring-primary/25 transition-colors group-hover:ring-primary/50">
             <svg viewBox="0 0 24 24" className="relative h-7 w-7" fill="none" aria-hidden="true">
