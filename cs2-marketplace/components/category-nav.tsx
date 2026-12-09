@@ -27,6 +27,15 @@ function shortWeaponName(name: string): string {
   return name.replace(/ Knife$/, "").replace(/ Gloves$/, "")
 }
 
+function typeChipClass(selected: boolean): string {
+  return cn(
+    "shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
+    selected
+      ? "border-[#3ddc84]/70 bg-[#3ddc84]/10 text-[#3ddc84]"
+      : "border-white/10 bg-[#161b24] text-white/75 hover:border-white/30 hover:bg-[#1c2330] hover:text-white",
+  )
+}
+
 export function CategoryNav({
   category,
   weapon,
@@ -158,15 +167,12 @@ function WeaponPanel({
       {weapons.length > 0 && (
         <div
           data-weapon-types
-          className="flex gap-4 overflow-x-auto border-b border-white/10 px-4 py-2.5 [scrollbar-width:none] md:px-[4%] [&::-webkit-scrollbar]:hidden"
+          className="flex gap-2 overflow-x-auto border-b border-white/10 px-4 py-3 [scrollbar-width:none] md:px-[4%] [&::-webkit-scrollbar]:hidden"
         >
           <button
             type="button"
             onClick={onAll}
-            className={cn(
-              "shrink-0 text-sm transition-colors",
-              selectedWeapon == null ? "font-semibold text-white" : "text-white/55 hover:text-white",
-            )}
+            className={typeChipClass(selectedWeapon == null)}
           >
             {t("nav.all")}
           </button>
@@ -175,10 +181,7 @@ function WeaponPanel({
               key={name}
               type="button"
               onClick={() => onWeapon(name)}
-              className={cn(
-                "shrink-0 text-sm transition-colors",
-                selectedWeapon === name ? "font-semibold text-white" : "text-white/55 hover:text-white",
-              )}
+              className={typeChipClass(selectedWeapon === name)}
             >
               {shortWeaponName(name)}
             </button>
