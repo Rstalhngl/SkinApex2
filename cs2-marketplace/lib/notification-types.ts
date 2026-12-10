@@ -1,4 +1,4 @@
-export type UserNotificationType = "item_sold" | "delivery_reminder" | "offer_received" | "offer_accepted" | "offer_rejected"
+export type UserNotificationType = "item_sold" | "delivery_reminder" | "offer_received" | "offer_accepted" | "offer_rejected" | "deposit_credited"
 
 export interface UserNotification {
   id: string

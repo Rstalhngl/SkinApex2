@@ -67,6 +67,7 @@ function ProfileTab() {
   const { steamProfile, wallet, withdrawableBalance, isLoggedIn, balanceHidden, toggleBalanceHidden } = useMarket()
   const [transactions, setTransactions] = useState<WalletTransaction[]>([])
   const [withdrawals, setWithdrawals] = useState<WithdrawalRecord[]>([])
+  const [deposits, setDeposits] = useState<{ id: string; priceAmount: number; status: string; createdAt: number }[]>([])
 
   const withdrawable = Math.max(0, Math.round(withdrawableBalance * 100) / 100)
   const deposited = Math.max(0, Math.round((wallet - withdrawable) * 100) / 100)
@@ -78,6 +79,12 @@ function ProfileTab() {
       if (data) setTransactions(data.transactions.slice(0, 5))
     })
     void fetchWithdrawals(10).then(setWithdrawals)
+    void fetch("/api/deposits", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { deposits?: { id: string; priceAmount: number; status: string; createdAt: number }[] } | null) => {
+        setDeposits(Array.isArray(data?.deposits) ? data.deposits : [])
+      })
+      .catch(() => setDeposits([]))
   }, [isLoggedIn, wallet])
 
   if (!isLoggedIn || !steamProfile) return null
@@ -149,6 +156,25 @@ function ProfileTab() {
                 <span className={cn("font-semibold", tx.amount >= 0 ? "text-success" : "text-destructive")}>
                   {tx.amount >= 0 ? "+" : ""}{formatPrice(Math.abs(tx.amount))}
                 </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="w-full rounded-xl border border-border bg-input p-4 text-left text-sm">
+        <p className="mb-2 text-xs font-semibold text-muted-foreground">{t("deposit.history")}</p>
+        {deposits.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t("deposit.historyEmpty")}</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {deposits.slice(0, 8).map((row) => (
+              <li key={row.id} className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-muted-foreground">{formatWithdrawDate(row.createdAt)}</span>
+                <span className="font-semibold text-foreground">
+                  {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(row.priceAmount)}
+                </span>
+                <span className="text-muted-foreground">{t(`deposit.status.${row.status === "needs_support" ? "needsSupport" : row.status === "confirming" ? "confirming" : row.status === "credited" ? "credited" : row.status === "expired" ? "expired" : row.status === "failed" ? "failed" : "waiting"}`)}</span>
               </li>
             ))}
           </ul>

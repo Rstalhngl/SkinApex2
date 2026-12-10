@@ -1,5 +1,6 @@
 import { isDbEnabled } from "@/lib/db"
 import { isEmailEnabled } from "@/lib/email-service"
+import { nowpaymentsConfig } from "@/lib/nowpayments"
 
 const DEV_SESSION_FALLBACK = "skx-dev-secret-change-in-production"
 
@@ -143,20 +144,15 @@ export function getProductionChecklist(): ProductionCheckItem[] {
       : "RESEND_API_KEY or EMAIL_WEBHOOK_URL not set — no user emails",
   })
 
+  const crypto = nowpaymentsConfig()
   items.push({
     id: "deposits",
-    status: isPaymentDepositEnabled()
-      ? "ok"
-      : "warning",
-    message: isPaymentDepositEnabled()
-      ? "Paymentwall keys configured"
-      : isDemoDepositEnabled()
-        ? isProd
-          ? "Demo deposits only (ALLOW_DEMO_DEPOSITS) — not for real money"
-          : "Demo deposits enabled"
-        : isProd
-          ? "No deposit method — set Paymentwall keys or ALLOW_DEMO_DEPOSITS"
-          : "Demo deposits in dev; configure Paymentwall for production",
+    status: crypto.ready ? "ok" : "warning",
+    message: crypto.ready
+      ? crypto.sandbox
+        ? "NOWPayments sandbox deposits enabled"
+        : "NOWPayments live deposits enabled"
+      : "NOWPayments deposits off — set NOWPAYMENTS_ENABLED=true and the server keys",
   })
 
   items.push({

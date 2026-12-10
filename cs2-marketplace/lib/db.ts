@@ -144,6 +144,31 @@ async function initSchema(): Promise<void> {
       total INT NOT NULL DEFAULT 0,
       fetched_at BIGINT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS deposits (
+      id TEXT PRIMARY KEY,
+      steam_id TEXT NOT NULL,
+      order_id TEXT NOT NULL UNIQUE,
+      provider TEXT NOT NULL,
+      provider_payment_id TEXT,
+      price_amount NUMERIC(12, 2) NOT NULL,
+      price_currency TEXT NOT NULL,
+      pay_currency TEXT,
+      pay_amount NUMERIC(24, 8),
+      actually_paid NUMERIC(24, 8),
+      status TEXT NOT NULL,
+      credited BOOLEAN NOT NULL DEFAULT FALSE,
+      credited_amount NUMERIC(12, 2),
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      raw_last_ipn JSONB
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_deposits_steam ON deposits (steam_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_deposits_status ON deposits (status, updated_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_deposit_ref
+      ON wallet_transactions (ref_id)
+      WHERE type = 'deposit' AND ref_id IS NOT NULL;
   `)
 }
 

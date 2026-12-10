@@ -279,6 +279,7 @@ export function AdminPanel() {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [disputes, setDisputes] = useState<Sale[]>([])
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([])
+  const [reviewDeposits, setReviewDeposits] = useState<{ id: string; priceAmount: number; steamId: string; credited: boolean; createdAt: number }[]>([])
   const [showAllWithdrawals, setShowAllWithdrawals] = useState(false)
   const [pendingSales, setPendingSales] = useState<Sale[]>([])
   const [bans, setBans] = useState<{ steamId: string; untilMs: number }[]>([])
@@ -297,23 +298,26 @@ export function AdminPanel() {
       }
       setAllowed(true)
       const withdrawUrl = showAllWithdrawals ? "/api/admin/withdrawals?all=1" : "/api/admin/withdrawals"
-      const [ovRes, dispRes, wdRes, salesRes, modRes] = await Promise.all([
+      const [ovRes, dispRes, wdRes, salesRes, modRes, depRes] = await Promise.all([
         apiFetch("/api/admin/overview"),
         apiFetch("/api/admin/disputes"),
         apiFetch(withdrawUrl),
         apiFetch("/api/admin/sales"),
         apiFetch("/api/admin/moderation"),
+        apiFetch("/api/admin/deposits"),
       ])
       const ovData = await ovRes.json()
       const dispData = await dispRes.json()
       const wdData = await wdRes.json()
       const salesData = await salesRes.json()
       const modData = await modRes.json()
+      const depData = await depRes.json().catch(() => ({}))
       setOverview(ovData.overview ?? null)
       setDisputes(Array.isArray(dispData.disputes) ? dispData.disputes : [])
       setWithdrawals(Array.isArray(wdData.requests) ? wdData.requests : [])
       setPendingSales(Array.isArray(salesData.sales) ? salesData.sales : [])
       setBans(Array.isArray(modData.bans) ? modData.bans : [])
+      setReviewDeposits(Array.isArray(depData.deposits) ? depData.deposits : [])
     } finally {
       if (!options?.silent) setLoading(false)
     }
@@ -442,6 +446,30 @@ export function AdminPanel() {
             <ul className="space-y-4">
               {withdrawals.map((req) => (
                 <WithdrawalCard key={req.id} request={req} onResolved={load} />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="mb-10">
+          <h2 className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-muted-foreground">
+            <Banknote className="h-4 w-4" />
+            {t("admin.depositsTitle")} ({reviewDeposits.length})
+          </h2>
+          {reviewDeposits.length === 0 ? (
+            <p className="rounded-xl border border-border bg-card py-8 text-center text-sm text-muted-foreground">
+              {t("admin.noDeposits")}
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {reviewDeposits.map((row) => (
+                <li key={row.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+                  <span className="text-muted-foreground">{new Date(row.createdAt).toLocaleString("tr-TR")}</span>
+                  <span className="font-semibold text-foreground">
+                    {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(row.priceAmount)}
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">{row.steamId}</span>
+                </li>
               ))}
             </ul>
           )}
