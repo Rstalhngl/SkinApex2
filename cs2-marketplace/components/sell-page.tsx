@@ -241,10 +241,24 @@ export function SellPage() {
             ) : visibleItems.length === 0 ? (
               <p className="text-sm text-[#9AA1B5]">{t("empty.title")}</p>
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-                {visibleItems.map((item) => (
-                  <InventorySellCard key={item.assetId} item={item} onList={() => setListingItem(item)} />
-                ))}
+              <div className="flex flex-col gap-8">
+                {visibleItems.some((item) => item.tradable) && (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+                    {visibleItems.filter((item) => item.tradable).map((item) => (
+                      <InventorySellCard key={item.assetId} item={item} onList={() => setListingItem(item)} />
+                    ))}
+                  </div>
+                )}
+                {visibleItems.some((item) => !item.tradable) && (
+                  <div>
+                    <h2 className="mb-4 font-display text-lg font-bold">{t("sell.notTradableNow")}</h2>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3 opacity-70">
+                      {visibleItems.filter((item) => !item.tradable).map((item) => (
+                        <InventorySellCard key={item.assetId} item={item} onList={() => setListingItem(item)} />
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>

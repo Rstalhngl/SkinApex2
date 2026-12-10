@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { useCurrency } from "@/lib/currency"
-import { formatCompactPrice } from "@/lib/display-fx"
+import { formatCompactPrice, formatTryAmount } from "@/lib/display-fx"
 import { CATEGORIES, WEAPONS_BY_CATEGORY, type CategoryKey } from "@/lib/skins"
 import { WEAPON_COVERS } from "@/lib/weapon-covers"
 import {
@@ -60,6 +60,7 @@ function cheapestListingByFinish(listings: Listing[]): Map<string, number> {
   for (const listing of listings) {
     const keys = new Set<string>()
     if (listing.marketHashName) keys.add(finishKey(listing.marketHashName))
+    if (listing.name) keys.add(finishKey(listing.name))
     if (listing.type && listing.name) keys.add(finishKey(`${listing.type} | ${listing.name}`))
     for (const key of keys) {
       if (!key) continue
@@ -268,6 +269,7 @@ function WeaponPanel({
     return names
   }, [menuItems])
   const chips = specialType ? (groups.length > 1 ? groups : []) : weapons
+  const showTypeRow = specialType != null || chips.length > 0
   const narrowed = specialType ? menuGroup : selectedWeapon
   const weaponEntry = selectedWeapon ? catalog?.[selectedWeapon] : undefined
 
@@ -378,7 +380,7 @@ function WeaponPanel({
         </div>
       ) : (
       <>
-      {chips.length > 0 && (
+      {showTypeRow && (
         <div
           ref={typesRef}
           data-weapon-types
@@ -444,7 +446,7 @@ function WeaponPanel({
                 key={`${weapon}-${name}`}
                 type="button"
                 data-finish-card
-                title={`${weapon} | ${name}`}
+                title={categoryKey === "agent" || categoryKey === "sticker" ? name : `${weapon} | ${name}`}
                 onClick={() => onSkin(specialType ?? weapon, name)}
                 className="group relative h-[196px] w-[176px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
               >
@@ -461,14 +463,20 @@ function WeaponPanel({
                   style={{ background: `linear-gradient(to top, ${skin.color}99 0%, ${skin.color}22 42%, transparent 100%)` }}
                 >
                   {chips.length > 0 && !narrowed && (
-                    <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-white/60">
+                    <span className={cn(
+                      "block truncate text-[10px] font-medium uppercase tracking-wide text-white/60",
+                      (categoryKey === "agent" || categoryKey === "sticker") && "mb-1",
+                    )}>
                       {shortWeaponName(weapon)}
                     </span>
                   )}
-                  <span className="line-clamp-2 text-sm font-semibold leading-5 text-white">{name}</span>
+                  <span className={cn(
+                    "line-clamp-2 text-sm font-semibold leading-5 text-white",
+                    (categoryKey === "agent" || categoryKey === "sticker") && "block w-full break-words",
+                  )}>{name}</span>
                   {listedFrom != null ? (
                     <span className="mt-0.5 block truncate text-[13px] font-semibold text-brand">
-                      {t("nav.fromPrice", { price: formatCompactPrice(listedFrom) })}
+                      {t("nav.fromPrice", { price: formatTryAmount(listedFrom) })}
                     </span>
                   ) : price != null ? (
                     <span className="mt-0.5 block truncate text-[13px] font-semibold text-[#B4BAD0]">
