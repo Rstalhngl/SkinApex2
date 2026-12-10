@@ -150,7 +150,7 @@ export function LiveTicker({ alignWithListings = false }: { alignWithListings?: 
         "relative mx-auto flex min-h-[36px] w-full max-w-[1296px] items-center gap-4 px-6 py-2",
         alignWithListings && "md:pl-[calc(1.5rem+260px+1.5rem)]",
       )}>
-      <div className="flex shrink-0 items-center gap-1.5 rounded bg-success/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-success">
+      <div data-live-sales className="flex shrink-0 items-center gap-1.5 rounded bg-success/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-success">
         <span className="relative flex h-1.5 w-1.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
           <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-success" />

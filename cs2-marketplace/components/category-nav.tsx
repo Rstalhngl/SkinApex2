@@ -16,6 +16,9 @@ import {
   skinQuotePrice,
   type WeaponCatalogEntry,
 } from "@/lib/weapon-catalog"
+import { skinMarketNames } from "@/lib/skin-order"
+import { getActiveListings, subscribeListings, syncListings } from "@/lib/listings"
+import type { Listing } from "@/lib/listing-types"
 import { cn } from "@/lib/utils"
 
 const NAV_CATEGORIES: CategoryKey[] = [
@@ -37,6 +40,41 @@ function shortWeaponName(name: string): string {
 }
 
 const SILHOUETTE = "object-contain opacity-30 [filter:brightness(0)_invert(1)]"
+
+const WEAR_SUFFIX = /\s*\((factory new|minimal wear|field-tested|well-worn|battle-scarred)\)\s*$/i
+
+function finishKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/★/g, "")
+    .replace(/stattrak™/g, "")
+    .replace(/souvenir/g, "")
+    .replace(WEAR_SUFFIX, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function cheapestListingByFinish(listings: Listing[]): Map<string, number> {
+  const floors = new Map<string, number>()
+  for (const listing of listings) {
+    const keys = new Set<string>()
+    if (listing.marketHashName) keys.add(finishKey(listing.marketHashName))
+    if (listing.type && listing.name) keys.add(finishKey(`${listing.type} | ${listing.name}`))
+    for (const key of keys) {
+      if (!key) continue
+      const current = floors.get(key)
+      if (current == null || listing.priceTry < current) floors.set(key, listing.priceTry)
+    }
+  }
+  return floors
+}
+
+function listedFromPrice(weapon: string, skin: { pattern: string; phase?: string }, floors: Map<string, number>): number | null {
+  const matches = skinMarketNames(weapon, skin)
+    .map((name) => floors.get(finishKey(name)))
+    .filter((price): price is number => price != null)
+  return matches.length > 0 ? Math.min(...matches) : null
+}
 
 function typeChipClass(selected: boolean): string {
   return cn(
@@ -154,6 +192,12 @@ function WeaponPanel({
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)
   const [catalog, setCatalog] = useState<Record<string, WeaponCatalogEntry> | null>(null)
+  const [listings, setListings] = useState<Listing[]>(() => getActiveListings())
+
+  useEffect(() => {
+    void syncListings()
+    return subscribeListings(() => setListings([...getActiveListings()]))
+  }, [])
 
   const weapons = useMemo(
     () => [...WEAPONS_BY_CATEGORY[categoryKey]].sort((a, b) => a.localeCompare(b, "en")),
@@ -173,6 +217,8 @@ function WeaponPanel({
     }
   }, [])
 
+  const listingFloors = useMemo(() => cheapestListingByFinish(listings), [listings])
+
   const rows = useMemo(() => {
     const names = selectedWeapon ? [selectedWeapon] : weapons
     const list = names.flatMap((weapon) => {
@@ -182,6 +228,7 @@ function WeaponPanel({
         weapon,
         skin,
         price: priceRevision >= 0 ? skinQuotePrice(weapon, skin) : null,
+        listedFrom: listedFromPrice(weapon, skin, listingFloors),
       }))
     })
     list.sort(
@@ -192,7 +239,7 @@ function WeaponPanel({
         skinLabel(a.skin).localeCompare(skinLabel(b.skin)),
     )
     return list
-  }, [catalog, priceRevision, selectedWeapon, weapons])
+  }, [catalog, listingFloors, priceRevision, selectedWeapon, weapons])
 
   const silhouette =
     (selectedWeapon && (weaponEntry?.base || weaponEntry?.skins[0]?.image || WEAPON_COVERS[selectedWeapon]?.image)) ||
@@ -285,7 +332,7 @@ function WeaponPanel({
               className={cn("absolute inset-x-4 bottom-3 top-14 h-auto w-[calc(100%-2rem)]", SILHOUETTE)}
             />
           </button>
-          {rows.map(({ weapon, skin, price }) => {
+          {rows.map(({ weapon, skin, price, listedFrom }) => {
             const name = skinLabel(skin)
             return (
               <button
@@ -314,9 +361,14 @@ function WeaponPanel({
                     </span>
                   )}
                   <span className="line-clamp-2 text-sm font-semibold leading-5 text-white">{name}</span>
-                  {price != null && (
-                    <span className="mt-0.5 block truncate text-[11px] text-white/70">
-                      {t("nav.fromPrice", { price: formatCompactPrice(price) })}
+                  {listedFrom != null ? (
+                    <span className="mt-0.5 block truncate text-[13px] font-semibold text-[#C6F432]">
+                      {t("nav.fromPrice", { price: formatCompactPrice(listedFrom) })}
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 block truncate text-[13px] font-semibold text-[#B4BAD0]">
+                      {t("card.marketPrice")}
+                      {price != null ? ` ${formatCompactPrice(price)}` : ""}
                     </span>
                   )}
                 </span>

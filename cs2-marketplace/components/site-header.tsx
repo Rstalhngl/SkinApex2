@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { useTheme } from "next-themes"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Banknote, ChevronDown, ExternalLink, Gavel, Globe, Handshake, LogOut, Moon, Package, PackageCheck, Plus, Search, Settings, Sun, User, Wallet } from "lucide-react"
+import { Banknote, ChevronDown, ExternalLink, Gavel, Globe, LogOut, Moon, Plus, Search, Settings, ShoppingBag, Sun, Tag, User, Wallet } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,10 +18,8 @@ import { DepositDialog } from "@/components/deposit-dialog"
 import { TradeUrlDialog } from "@/components/trade-url-dialog"
 import { WithdrawDialog } from "@/components/withdraw-dialog"
 import { NotificationsBell } from "@/components/notifications-bell"
-import { OffersSheet } from "@/components/offers-sheet"
 import { OrdersSheet } from "@/components/orders-sheet"
 import { ProfileSheet } from "@/components/profile-sheet"
-import { InventorySheet } from "@/components/inventory-sheet"
 import { useMarket } from "@/components/market-provider"
 import { CURRENT_USER, formatPrice, steamInventoryUrl, steamProfileUrl } from "@/lib/skins"
 import { usableSteamName } from "@/lib/steam-name"
@@ -188,7 +186,7 @@ export function SiteHeader({
           <div className="flex items-center gap-2">
             <WalletBalance
               amount={wallet}
-              className="text-sm font-semibold tabular-nums text-[#EEF0F7]"
+              className="text-sm font-semibold tabular-nums text-[#C6F432]"
             />
             <button
               type="button"
@@ -216,7 +214,7 @@ export function SiteHeader({
             <DropdownMenuContent align="end" className="w-56 border-border bg-card">
               <div className="px-2 py-1.5">
                 <p className="text-sm font-semibold text-foreground">{displayName}</p>
-                <WalletBalance amount={wallet} className="text-xs font-bold text-success" />
+                <WalletBalance amount={wallet} className="text-xs font-bold text-[#C6F432]" />
               </div>
               <DropdownMenuSeparator className="bg-border" />
               <ProfileSheet trigger={
@@ -228,33 +226,42 @@ export function SiteHeader({
                   {t("header.profile")}
                 </DropdownMenuItem>
               } />
-              <InventorySheet trigger={
-                <DropdownMenuItem
-                  onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
-                >
-                  <Package className="h-4 w-4" />
-                  {t("inventory.title")}
-                </DropdownMenuItem>
-              } />
-              <OffersSheet trigger={
-                <DropdownMenuItem
-                  onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
-                >
-                  <Handshake className="h-4 w-4" />
-                  {t("header.myOffers")}
-                </DropdownMenuItem>
-              } />
-              <OrdersSheet trigger={
-                <DropdownMenuItem
-                  onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
-                >
-                  <PackageCheck className="h-4 w-4" />
-                  {t("header.myOrders")}
-                </DropdownMenuItem>
-              } />
+              <ProfileSheet
+                initialTab="listings"
+                trigger={
+                  <DropdownMenuItem
+                    onSelect={(e) => e.preventDefault()}
+                    className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                  >
+                    <Tag className="h-4 w-4" />
+                    {t("header.myListings")}
+                  </DropdownMenuItem>
+                }
+              />
+              <OrdersSheet
+                initialTab="purchases"
+                trigger={
+                  <DropdownMenuItem
+                    onSelect={(e) => e.preventDefault()}
+                    className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    {t("header.myPurchases")}
+                  </DropdownMenuItem>
+                }
+              />
+              <OrdersSheet
+                initialTab="sales"
+                trigger={
+                  <DropdownMenuItem
+                    onSelect={(e) => e.preventDefault()}
+                    className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                  >
+                    <Tag className="h-4 w-4" />
+                    {t("header.mySales")}
+                  </DropdownMenuItem>
+                }
+              />
               {isAdmin && (
                 <DropdownMenuItem asChild className="cursor-pointer text-primary focus:bg-input focus:text-primary">
                   <Link href="/admin">
@@ -291,7 +298,7 @@ export function SiteHeader({
               <DropdownMenuSeparator className="bg-border" />
               <DropdownMenuItem
                 onClick={() => setDepositOpen(true)}
-                className="cursor-pointer text-success focus:bg-success/10 focus:text-success"
+                className="cursor-pointer text-[#C6F432] focus:bg-[#C6F432]/10 focus:text-[#C6F432]"
               >
                 <Wallet className="h-4 w-4" />
                 {t("header.deposit")}

@@ -139,8 +139,8 @@ export function SkinCard({
         <div className="mt-2.5 flex items-end justify-between gap-2 border-t border-border pt-2">
           <div className="min-w-0">
             {marketTry != null && (
-              <span className="block truncate text-[10px] text-muted-foreground">
-                {t("card.market")} {formatPrice(marketTry)}
+              <span className="block truncate text-[13px] text-[#B4BAD0]">
+                {t("card.marketPrice")} {formatPrice(marketTry)}
               </span>
             )}
             {skin.sellerName && (

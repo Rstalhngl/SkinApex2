@@ -40,9 +40,9 @@ export function FloatWearMarker({
   return (
     <div className={cn("w-full", className)}>
       {showValue && (
-        <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
+        <div className="mb-1 flex justify-between text-[13px] text-[#B4BAD0]">
           <span>{valueLabel}</span>
-          <strong className="text-foreground">{safeFloat.toFixed(4)}</strong>
+          <span>{safeFloat.toFixed(4)}</span>
         </div>
       )}
       <div className="relative h-1.5 rounded-full" style={{ background: WEAR_GRADIENT }}>
@@ -85,7 +85,7 @@ export function FloatRangeFilter({
 
   return (
     <div className="space-y-2">
-      <label className="text-[11px] font-semibold text-muted-foreground">
+      <label className="text-xs font-semibold text-[#EEF0F7]">
         {wearLabel}
       </label>
 
@@ -124,7 +124,7 @@ export function FloatRangeFilter({
         </SliderPrimitive.Root>
       </div>
 
-      <div className="flex flex-wrap gap-1">
+      <div className="grid grid-cols-5 gap-1">
         {WEAR_BANDS.map((band) => {
           const active = activeWear === band.key
           return (
@@ -136,7 +136,7 @@ export function FloatRangeFilter({
                 else setRange(band.min, band.key === "BS" ? FLOAT_MAX : band.max)
               }}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-[13px] font-bold transition-colors",
+                "whitespace-nowrap rounded-full border px-0 py-1 text-center text-[13px] font-bold transition-colors",
                 active
                   ? "border-[#C6F432] bg-[#C6F432]/15 text-[#C6F432]"
                   : "border-border bg-input text-[#B4BAD0] hover:border-[#C6F432]/50",

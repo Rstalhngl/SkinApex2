@@ -1,11 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { Heart } from "lucide-react"
+import { CheckoutDialog } from "@/components/checkout-dialog"
 import {
   Sheet,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -15,6 +18,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { useMarket } from "@/components/market-provider"
 import { formatPrice } from "@/lib/skins"
 import { getActiveListings, subscribeListings, syncListings, type Listing } from "@/lib/listings"
+import { listingToSkin } from "@/lib/listing-to-skin"
 import { cn } from "@/lib/utils"
 import { LoginGate } from "@/components/login-gate"
 import { useI18n } from "@/lib/i18n"
@@ -23,6 +27,7 @@ export function WishlistSheet() {
   const { wishlist, toggleWishlist, addToCart, isLoggedIn } = useMarket()
   const { t } = useI18n()
   const [listings, setListings] = useState<Listing[]>(() => getActiveListings())
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
 
   useEffect(() => {
     void syncListings()
@@ -32,6 +37,7 @@ export function WishlistSheet() {
   const wishedListings = listings.filter((l) => wishlist.includes(l.id))
 
   return (
+    <>
     <Sheet>
       <SheetTrigger asChild>
         <button
@@ -66,10 +72,28 @@ export function WishlistSheet() {
           <SheetDescription className="sr-only">{t("wishlist.savedDesc")}</SheetDescription>
         </SheetHeader>
 
-        {!isLoggedIn ? <LoginGate /> : wishedListings.length === 0 ? (
+        {!isLoggedIn ? (
+          <div className="flex flex-1 flex-col">
+            <LoginGate />
+            <div className="flex justify-center pb-4">
+              <Link
+                href="/market"
+                className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+              >
+                {t("empty.browseMarket")}
+              </Link>
+            </div>
+          </div>
+        ) : wishedListings.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <Heart className="h-10 w-10 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">{t("wishlist.empty")}</p>
+            <Link
+              href="/market"
+              className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+            >
+              {t("empty.browseMarket")}
+            </Link>
           </div>
         ) : (
           <ScrollArea className="flex-1">
@@ -147,7 +171,26 @@ export function WishlistSheet() {
             </ul>
           </ScrollArea>
         )}
+        <SheetFooter className="border-t border-border px-5 py-4">
+            <Button
+              onClick={() => {
+                for (const item of wishedListings) addToCart(listingToSkin(item))
+                if (wishedListings.length > 0) setCheckoutOpen(true)
+              }}
+              disabled={wishedListings.length === 0}
+              className={cn(
+                "min-h-11 w-full font-semibold disabled:opacity-100",
+                wishedListings.length === 0
+                  ? "bg-[#232839] text-[#9AA1B5] hover:bg-[#232839]"
+                  : "bg-[#C6F432] text-[#0B0D14] hover:bg-[#C6F432]/90",
+              )}
+            >
+              {t("cart.checkout")}
+            </Button>
+          </SheetFooter>
       </SheetContent>
     </Sheet>
+    <CheckoutDialog open={checkoutOpen} onOpenChange={setCheckoutOpen} />
+    </>
   )
 }

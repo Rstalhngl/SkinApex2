@@ -211,7 +211,7 @@ function SellerSaleRow({ sale, tradeBotEnabled }: { sale: Sale; tradeBotEnabled:
   )
 }
 
-export function OrdersPanel({ className }: { className?: string }) {
+export function OrdersPanel({ className, initialTab = "purchases" }: { className?: string; initialTab?: "purchases" | "sales" }) {
   const { t } = useI18n()
   const { steamProfile } = useMarket()
   const [tradeBotEnabled, setTradeBotEnabled] = useState(false)
@@ -249,7 +249,7 @@ export function OrdersPanel({ className }: { className?: string }) {
   }
 
   return (
-    <Tabs defaultValue="purchases" className={cn("flex flex-col", className)}>
+    <Tabs defaultValue={initialTab} className={cn("flex flex-col", className)}>
       <TabsList className="mx-4 mt-3 mb-1 grid grid-cols-2 bg-input">
         <TabsTrigger value="purchases" className="gap-1.5 text-xs">
           <ShoppingBag className="h-3.5 w-3.5" />

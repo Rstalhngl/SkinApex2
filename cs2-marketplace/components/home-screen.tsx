@@ -43,7 +43,7 @@ export function HomeScreen({
       >
         <div className="flex flex-col justify-center px-6 py-10 md:px-12 md:py-14">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C6F432]">{t("home.kicker")}</p>
-          <h1 className="mt-4 max-w-lg font-display text-4xl font-bold leading-[1.05] tracking-tight text-[#EEF0F7] md:text-6xl">
+          <h1 className="mt-4 max-w-lg whitespace-pre-line font-display text-4xl font-bold leading-[1.05] tracking-tight text-[#EEF0F7] md:text-6xl">
             {t(current.title, { fee })}
           </h1>
           <p className="mt-5 max-w-md text-base leading-7 text-[#9AA1B5]">{t(current.body, { fee })}</p>

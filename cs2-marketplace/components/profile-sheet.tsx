@@ -725,10 +725,10 @@ function InvCard({
 
 // ─── Main export ──────────────────────────────────────────────────────────────
 
-export function ProfileSheet({ trigger }: { trigger?: React.ReactNode }) {
+export function ProfileSheet({ trigger, initialTab = "profile" }: { trigger?: React.ReactNode; initialTab?: string }) {
   const { t } = useI18n()
   const { steamProfile, openProfileCompletion } = useMarket()
-  const [tab, setTab] = useState("profile")
+  const [tab, setTab] = useState(initialTab)
   const [listingItem, setListingItem] = useState<InventoryItem | null>(null)
   const [listingRefPrice, setListingRefPrice] = useState<number | null>(null)
 

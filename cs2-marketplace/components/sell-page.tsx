@@ -33,6 +33,19 @@ function itemImage(iconUrl: string | undefined): string {
   return `${STEAM_IMG_BASE}${iconUrl}`
 }
 
+function skinTitle(name: string, type: string): string {
+  const clean = name.replace(/^StatTrak™\s*/i, "").replace(/^Souvenir\s*/i, "").replace(/^★\s*/, "")
+  const parts = clean.split(" | ")
+  if (parts.length > 1) return parts.slice(1).join(" | ").replace(/\s*\([^)]*\)\s*$/, "").trim()
+  if (type && clean.toLowerCase().startsWith(type.toLowerCase())) {
+    const rest = clean.slice(type.length).replace(/^\s*\|\s*/, "").trim()
+    if (rest) return rest
+  }
+  return clean.replace(/\s*\([^)]*\)\s*$/, "").trim() || clean
+}
+
+type InventorySort = "price-desc" | "price-asc" | "name"
+
 export function SellPage() {
   const { t } = useI18n()
   useCurrency()
@@ -44,6 +57,8 @@ export function SellPage() {
   const [listingItem, setListingItem] = useState<InventoryItem | null>(null)
   const [listings, setListings] = useState<Listing[]>([])
   const [editing, setEditing] = useState<Listing | null>(null)
+  const [query, setQuery] = useState("")
+  const [sort, setSort] = useState<InventorySort>("price-desc")
 
   const loadInventory = async (force = false) => {
     const steamId = steamProfile?.steamId
@@ -85,6 +100,35 @@ export function SellPage() {
     void syncListings()
     return subscribeListings(() => setListings(mine()))
   }, [steamProfile?.steamId])
+
+  const visibleItems = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = items.filter((item) => {
+      if (!q) return true
+      return item.name.toLowerCase().includes(q) || item.type.toLowerCase().includes(q)
+    })
+    const priceOf = (item: InventoryItem) =>
+      (item.marketHashName ? getMarketReferencePriceTry(item.marketHashName) : null) ?? -1
+    list.sort((a, b) => {
+      if (sort === "name") return skinTitle(a.name, a.type).localeCompare(skinTitle(b.name, b.type))
+      const diff = priceOf(a) - priceOf(b)
+      return sort === "price-asc" ? diff : -diff
+    })
+    return list
+  }, [items, query, sort])
+
+  const visibleListings = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = listings.filter((listing) => {
+      if (!q) return true
+      return listing.name.toLowerCase().includes(q) || listing.type.toLowerCase().includes(q)
+    })
+    list.sort((a, b) => {
+      if (sort === "name") return skinTitle(a.name, a.type).localeCompare(skinTitle(b.name, b.type))
+      return sort === "price-asc" ? a.priceTry - b.priceTry : b.priceTry - a.priceTry
+    })
+    return list
+  }, [listings, query, sort])
 
   const confirmList = async (priceTry: number) => {
     if (!listingItem) return false
@@ -135,19 +179,40 @@ export function SellPage() {
         </div>
         <main className="mx-auto flex w-full max-w-[1296px] flex-col gap-10 px-6 py-8">
           <section>
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h1 className="font-display text-2xl font-bold">{t("sell.inventoryTitle")}</h1>
-              {isLoggedIn && (
-                <button
-                  type="button"
-                  onClick={() => void loadInventory(true)}
-                  disabled={loading}
-                  className="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-[#232839] px-4 text-sm text-[#9AA1B5]"
+            <div className="mb-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <h1 className="font-display text-2xl font-bold">{t("sell.inventoryTitle")}</h1>
+                {isLoggedIn && (
+                  <button
+                    type="button"
+                    onClick={() => void loadInventory(true)}
+                    disabled={loading}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-[12px] border border-[#232839] px-4 text-sm text-[#B4BAD0]"
+                  >
+                    <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+                    {t("sell.refreshInventory")}
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("sell.search")}
+                  aria-label={t("sell.search")}
+                  className="h-11 min-w-0 flex-1 rounded-[12px] border border-[#232839] bg-[#12151F] px-3 text-sm text-[#EEF0F7] outline-none placeholder:text-[#9AA1B5]"
+                />
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value as InventorySort)}
+                  aria-label={t("filter.sortBy")}
+                  className="h-11 rounded-[12px] border border-[#C6F432]/40 bg-[#12151F] px-3 text-sm font-semibold text-[#C6F432]"
                 >
-                  <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-                  {t("inventory.retry")}
-                </button>
-              )}
+                  <option value="price-desc">{t("sell.sortPriceHigh")}</option>
+                  <option value="price-asc">{t("sell.sortPriceLow")}</option>
+                  <option value="name">{t("sell.sortName")}</option>
+                </select>
+              </div>
             </div>
             {!isLoggedIn ? (
               <div className="flex flex-col items-center gap-4 rounded-[20px] border border-[#232839] bg-[#12151F] px-6 py-16 text-center">
@@ -168,9 +233,11 @@ export function SellPage() {
               </div>
             ) : items.length === 0 ? (
               <p className="text-sm text-[#9AA1B5]">{t("inventory.empty")}</p>
+            ) : visibleItems.length === 0 ? (
+              <p className="text-sm text-[#9AA1B5]">{t("empty.title")}</p>
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-                {items.map((item) => (
+                {visibleItems.map((item) => (
                   <InventorySellCard key={item.assetId} item={item} onList={() => setListingItem(item)} />
                 ))}
               </div>
@@ -181,15 +248,16 @@ export function SellPage() {
             <h2 className="mb-4 font-display text-2xl font-bold">{t("sell.activeTitle")}</h2>
             {!isLoggedIn || listings.length === 0 ? (
               <p className="text-sm text-[#9AA1B5]">{t("listings.empty")}</p>
+            ) : visibleListings.length === 0 ? (
+              <p className="text-sm text-[#9AA1B5]">{t("empty.title")}</p>
             ) : (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-                {listings.map((listing) => (
+                {visibleListings.map((listing) => (
                   <article key={listing.id} className="flex flex-col rounded-[20px] border border-[#232839] bg-[#12151F] p-4">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{listing.exterior}</p>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={listing.img || "/placeholder.svg"} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
-                    <p className="truncate text-xs text-[#9AA1B5]">{listing.type}</p>
-                    <p className="truncate font-display text-base font-bold">{listing.name}</p>
+                    <p className="truncate font-display text-base font-bold">{skinTitle(listing.name, listing.type)}</p>
                     <p className="mt-2 text-sm font-bold text-[#C6F432]">{formatPrice(listing.priceTry)}</p>
                     <div className="mt-4 flex flex-col gap-2">
                       <button
@@ -238,9 +306,13 @@ function InventorySellCard({ item, onList }: { item: InventoryItem; onList: () =
       <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{item.exterior || "—"}</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={itemImage(item.img)} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
-      <p className="truncate text-xs text-[#9AA1B5]">{item.type}</p>
-      <p className="truncate font-display text-base font-bold">{name}</p>
-      {price != null && <p className="mt-2 text-sm font-bold text-[#C6F432]">{formatPrice(price)}</p>}
+      <p className="truncate font-display text-base font-bold">{skinTitle(name, item.type)}</p>
+      {price != null && (
+        <div className="mt-2">
+          <p className="text-[13px] text-[#B4BAD0]">{t("card.marketPrice")}</p>
+          <p className="text-sm font-bold text-[#C6F432]">{formatPrice(price)}</p>
+        </div>
+      )}
       <button
         type="button"
         disabled={!item.tradable}

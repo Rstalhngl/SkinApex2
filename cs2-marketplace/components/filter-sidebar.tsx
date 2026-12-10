@@ -74,7 +74,7 @@ export function FilterSidebar({
   return (
     <div className="space-y-5">
       <div className="space-y-3">
-        <Label className="text-xs font-semibold text-foreground">{t("filter.priceRange")}</Label>
+        <Label className="text-xs font-semibold text-[#EEF0F7]">{t("filter.priceRange")}</Label>
         <Slider
           min={0}
           max={PRICE_FILTER_MAX}
@@ -138,7 +138,7 @@ export function FilterSidebar({
       />
 
       <div className="space-y-3">
-        <Label className="text-xs font-semibold text-foreground">{t("filter.special")}</Label>
+        <Label className="text-xs font-semibold text-[#EEF0F7]">{t("filter.special")}</Label>
         <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
           <CheckRow
             id="filter-st"
@@ -165,7 +165,7 @@ export function FilterSidebar({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs font-semibold text-foreground">{t("filter.rarity")}</Label>
+        <Label className="text-xs font-semibold text-[#EEF0F7]">{t("filter.rarity")}</Label>
         <div className="grid grid-cols-2 gap-1.5">
           {RARITIES.map((r) => {
             const active = filters.rarity === r.key

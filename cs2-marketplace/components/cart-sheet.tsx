@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { ShoppingCart, Trash2, X } from "lucide-react"
 import { CheckoutDialog } from "@/components/checkout-dialog"
 import {
@@ -52,10 +53,28 @@ export function CartSheet() {
           <SheetDescription className="sr-only">{t("cart.itemsDesc")}</SheetDescription>
         </SheetHeader>
 
-        {!isLoggedIn ? <LoginGate /> : cart.length === 0 ? (
+        {!isLoggedIn ? (
+          <div className="flex flex-1 flex-col">
+            <LoginGate />
+            <div className="flex justify-center pb-8">
+              <Link
+                href="/market"
+                className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+              >
+                {t("empty.browseMarket")}
+              </Link>
+            </div>
+          </div>
+        ) : cart.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
             <ShoppingCart className="h-10 w-10 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">{t("cart.empty")}</p>
+            <Link
+              href="/market"
+              className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+            >
+              {t("empty.browseMarket")}
+            </Link>
           </div>
         ) : (
           <ScrollArea className="flex-1">
@@ -113,8 +132,10 @@ export function CartSheet() {
               onClick={() => setCheckoutOpen(true)}
               disabled={cart.length === 0}
               className={cn(
-                "w-full font-semibold",
-                "bg-primary text-primary-foreground hover:bg-primary/90",
+                "min-h-11 w-full font-semibold disabled:opacity-100",
+                cart.length === 0
+                  ? "bg-[#232839] text-[#9AA1B5] hover:bg-[#232839]"
+                  : "bg-[#C6F432] text-[#0B0D14] hover:bg-[#C6F432]/90",
               )}
             >
               {t("cart.checkout")}
