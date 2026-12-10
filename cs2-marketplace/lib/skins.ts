@@ -41,6 +41,8 @@ export interface Skin {
   img: string
   stickers: { name: string; img: string }[]
   hasFloat?: boolean
+  /** Measured wear from the listing. Absent when the shown float is only an exterior midpoint. */
+  storedFloat?: number
   marketHashName?: string
   patternSeed?: number  // 0-999 kalıp şablonu numarası
   phase?: string        // Doppler phase (e.g. "Phase 1", "Ruby", "Sapphire")

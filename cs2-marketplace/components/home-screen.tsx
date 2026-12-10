@@ -7,7 +7,8 @@ import { useI18n } from "@/lib/i18n"
 import { PLATFORM_COMMISSION } from "@/lib/money"
 import { DELIVERY_HOURS } from "@/lib/sale-types"
 import { startSteamLogin } from "@/lib/steam-login"
-import { formatPrice, type Rarity, type Skin } from "@/lib/skins"
+import { FloatWearMarker } from "@/components/float-wear-bar"
+import { formatPrice, RARITY_COLOR, type Rarity, type Skin } from "@/lib/skins"
 import { skinLabel, skinQuotePrice, loadWeaponCatalog, type WeaponCatalogEntry } from "@/lib/weapon-catalog"
 import { cn } from "@/lib/utils"
 
@@ -416,18 +417,15 @@ function HeroButton({
   )
 }
 
-function star(cx: number, cy: number, r: number) {
-  const inner = r * 0.28
-  return `${cx},${cy - r} ${cx + inner},${cy - inner} ${cx + r},${cy} ${cx + inner},${cy + inner} ${cx},${cy + r} ${cx - inner},${cy + inner} ${cx - r},${cy} ${cx - inner},${cy - inner}`
+type ArtCard = {
+  name: string
+  image: string
+  price: number | null
+  rarity: Rarity
+  float?: number
 }
 
-type ArtCard = { name: string; image: string; price: number | null }
-
-const FRAME = {
-  milspec: { left: "5%", top: "18%", width: "28%", height: "34%", fill: "#14182A", stroke: "#4C6FFF", gem: "#3D6BFF", delay: "0s" },
-  classified: { left: "66%", top: "8%", width: "27%", height: "32%", fill: "#1A1428", stroke: "#D946EF", gem: "#E879F9", delay: "1.4s" },
-  gold: { left: "58%", top: "52%", width: "29%", height: "34%", fill: "#17140E", stroke: "#E2B15A", gem: "#F0C14A", delay: "2.6s" },
-} as const
+type ArtPools = { milspec: ArtCard[]; classified: ArtCard[]; gold: ArtCard[] }
 
 function HeroArt({
   slide,
@@ -455,43 +453,20 @@ function HeroArt({
 
   const cards = useMemo(() => pickHeroCards(listings, catalog, priceRevision), [listings, catalog, priceRevision])
 
-  const canvas = (index: number) => (
-    <>
-      <svg viewBox="0 0 560 420" className="absolute inset-0 h-full w-full">
-          <polygon points={star(86, 78, 8)} fill="#EEF0F7" opacity="0.85" />
-          <polygon points={star(470, 188, 7)} fill="#EEF0F7" opacity="0.7" />
-          <polygon points={star(280, 28, 11)} fill="var(--accent)" />
-          <circle cx="150" cy="150" r="2" fill="#9AA1B5" />
-          <circle cx="430" cy="96" r="2" fill="#9AA1B5" />
-          <circle cx="500" cy="250" r="1.6" fill="var(--accent)" />
-          <polygon points="280,52 92,348 468,348" fill="none" stroke="#7C6CFF" strokeWidth="2" />
-          <polygon points="280,104 138,322 422,322" fill="none" stroke="#A599FF" strokeWidth="1.6" opacity="0.85" />
-          <polygon points="280,176 198,304 362,304" fill="#0E1020" stroke="var(--accent)" strokeWidth="7" strokeLinejoin="round" />
-          <polygon points="280,204 226,292 334,292" fill="var(--accent)" />
-          <g transform="translate(118,292)">
-            <circle r="22" fill="#E2B15A" />
-            <circle r="14" fill="none" stroke="#8A6420" strokeWidth="2" />
-            <circle r="3.5" fill="#8A6420" />
-          </g>
-          <g transform="translate(164,328)">
-            <circle r="13" fill="#E2B15A" />
-            <circle r="8" fill="none" stroke="#8A6420" strokeWidth="1.6" />
-          </g>
-        </svg>
-        <ArtFrame skin={cards.milspec[index % Math.max(cards.milspec.length, 1)] ?? null} frame={FRAME.milspec} reduced={reduced} />
-        <ArtFrame skin={cards.classified[index % Math.max(cards.classified.length, 1)] ?? null} frame={FRAME.classified} reduced={reduced} />
-        <ArtFrame skin={cards.gold[index % Math.max(cards.gold.length, 1)] ?? null} frame={FRAME.gold} reduced={reduced} />
-    </>
-  )
+  const canvas = (index: number) => <HeroStage pools={cards} index={index} reduced={reduced} />
 
   return (
-    <div className="relative min-w-0 self-center overflow-hidden px-4 py-8" aria-hidden="true">
+    <div className="relative min-w-0 self-center overflow-hidden px-4 py-6 md:py-8" aria-hidden="true">
       <style>{`
         @keyframes hero-bar { from { width: 0; } to { width: 100%; } }
         .hero-bar { width: 0; animation-name: hero-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
-        @keyframes hero-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @keyframes hero-float {
+          0%, 100% { transform: translateY(0) rotate(-8deg); }
+          50% { transform: translateY(-6px) rotate(-8deg); }
+        }
+        .hero-float { animation: hero-float 6s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) {
-          .hero-bar, .hero-bob { animation: none !important; }
+          .hero-bar, .hero-float { animation: none !important; }
         }
       `}</style>
       <div className="relative mx-auto aspect-[560/420] w-full max-w-[480px]" style={{ willChange: "transform" }}>
@@ -508,63 +483,165 @@ function HeroArt({
   )
 }
 
-function ArtFrame({
-  skin,
-  frame,
-  reduced,
-}: {
-  skin: ArtCard | null
-  frame: (typeof FRAME)[keyof typeof FRAME]
-  reduced: boolean
-}) {
+function slideCard(pool: ArtCard[], index: number): ArtCard | null {
+  if (pool.length === 0) return null
+  return pool[index % pool.length] ?? null
+}
+
+function HeroStage({ pools, index, reduced }: { pools: ArtPools; index: number; reduced: boolean }) {
+  const featured = slideCard(pools.gold, index)
+  const lower = slideCard(pools.milspec, index)
+  const upper = slideCard(pools.classified, index)
+  const main = featured ?? upper ?? lower
+  if (!main) return <HeroLogoCard />
+  const left = main === lower ? null : lower
+  const right = main === upper ? null : upper
+  const glow = RARITY_COLOR[main.rarity]
+
   return (
-    <div className="absolute" style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}>
+    <div className="absolute inset-0 overflow-hidden">
       <div
-        className={cn("h-full", !reduced && "hero-bob")}
-        style={reduced ? undefined : { animation: `hero-bob 7s ease-in-out ${frame.delay} infinite` }}
-      >
-        <div
-          className="flex h-full flex-col items-center overflow-hidden rounded-[18px] border-[2.5px] px-2 py-1.5"
-          style={{ background: frame.fill, borderColor: frame.stroke }}
-        >
-          <div className="flex h-14 w-full shrink-0 items-center justify-center">
-            {skin ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={skin.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
-            ) : (
-              <svg viewBox="0 0 36 36" className="h-8 w-8">
-                <rect x="6" y="6" width="24" height="24" rx="3" fill={frame.gem} transform="rotate(45 18 18)" />
-              </svg>
-            )}
-          </div>
-          <p title={skin?.name ?? ""} className="mt-1 h-4 w-full truncate text-center text-[12px] leading-4 text-[#EEF0F7]">
-            {skin?.name ?? ""}
-          </p>
-          <p className="mt-0.5 h-4 w-full truncate text-center text-[13px] font-bold leading-4 text-[#EEF0F7]">
-            {skin?.price != null ? formatPrice(skin.price) : ""}
-          </p>
+        className="pointer-events-none absolute inset-x-[8%] bottom-[7%] h-[32%]"
+        style={{
+          backgroundImage: "linear-gradient(to right, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px), linear-gradient(to top, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px)",
+          backgroundSize: "40px 16px",
+          transform: "perspective(180px) rotateX(64deg)",
+          transformOrigin: "center bottom",
+          maskImage: "radial-gradient(ellipse at center bottom, #000 18%, transparent 74%)",
+          WebkitMaskImage: "radial-gradient(ellipse at center bottom, #000 18%, transparent 74%)",
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-x-[12%] bottom-[14%] h-px"
+        style={{ background: "linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 8%, transparent), transparent)" }}
+      />
+      <div
+        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square w-[72%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        style={{
+          background: `radial-gradient(circle, color-mix(in srgb, ${glow} 45%, transparent) 0%, transparent 68%)`,
+          filter: "blur(18px)",
+        }}
+      />
+      <div
+        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square w-[78%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+        style={{ borderColor: `color-mix(in srgb, ${glow} 15%, transparent)` }}
+      />
+      <div className="absolute left-1/2 top-[46%] flex h-[62%] w-[66%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
+        <div className={cn("flex h-full w-full items-center justify-center", !reduced && "hero-float")} style={reduced ? { transform: "rotate(-8deg)" } : undefined}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={main.image}
+            alt=""
+            width={320}
+            height={240}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="max-h-full max-w-full object-contain"
+            style={{ filter: "drop-shadow(0 18px 24px color-mix(in srgb, var(--background) 72%, transparent))" }}
+          />
         </div>
+      </div>
+      {left && <HeroGlassCard skin={left} className="bottom-[6%] left-[3%] hidden md:flex" />}
+      {right && <HeroGlassCard skin={right} className="right-[3%] top-[5%] hidden md:flex" />}
+    </div>
+  )
+}
+
+function HeroGlassCard({ skin, className }: { skin: ArtCard; className: string }) {
+  const { t } = useI18n()
+  const color = RARITY_COLOR[skin.rarity]
+  const showFloat = skin.float != null && Number.isFinite(skin.float)
+  return (
+    <div
+      className={cn("absolute h-[40%] w-[34%] flex-col overflow-hidden rounded-2xl p-2", className)}
+      style={{
+        background: "color-mix(in srgb, var(--card) 55%, transparent)",
+        border: `1px solid color-mix(in srgb, ${color} 45%, transparent)`,
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+      }}
+    >
+      <div className="flex h-12 w-full shrink-0 items-center justify-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={skin.image}
+          alt=""
+          width={96}
+          height={72}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-contain"
+        />
+      </div>
+      <p title={skin.name} className="mt-1 h-4 w-full truncate text-center text-[12px] leading-4 text-foreground">
+        {skin.name}
+      </p>
+      <p className="h-4 w-full truncate text-center text-[13px] font-bold leading-4 text-foreground">
+        {skin.price != null ? formatPrice(skin.price) : ""}
+      </p>
+      {showFloat && (
+        <FloatWearMarker float={skin.float} showValue valueLabel={t("card.float")} className="mt-auto" />
+      )}
+    </div>
+  )
+}
+
+function HeroLogoCard() {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center">
+      <div
+        className="flex h-28 w-28 items-center justify-center rounded-2xl"
+        style={{
+          background: "color-mix(in srgb, var(--card) 55%, transparent)",
+          border: "1px solid color-mix(in srgb, var(--border) 80%, transparent)",
+          backdropFilter: "blur(12px)",
+        }}
+      >
+        <svg viewBox="0 0 24 24" className="h-12 w-12" fill="none" aria-hidden="true">
+          <path d="M12 3 22 21H2L12 3Z" fill="var(--accent)" />
+          <path d="M12 12.5 16.5 19H7.5L12 12.5Z" fill="var(--background)" fillOpacity="0.45" />
+        </svg>
       </div>
     </div>
   )
 }
 
-function pickHeroCards(listings: Skin[], catalog: Record<string, WeaponCatalogEntry> | null, priceRevision: number) {
+const CATALOG_RARITY: Record<string, Rarity> = {
+  "#4b69ff": "milspec",
+  "#8847ff": "restricted",
+  "#d32ce6": "classified",
+  "#eb4b4b": "covert",
+  "#e4ae39": "contraband",
+}
+
+function pickHeroCards(listings: Skin[], catalog: Record<string, WeaponCatalogEntry> | null, priceRevision: number): ArtPools {
   const live = (rarities: Rarity[]): ArtCard[] => listings
     .filter((skin) => rarities.includes(skin.rarity) && skin.img && !skin.img.endsWith("placeholder.svg"))
     .sort((a, b) => b.price - a.price || b.listedAt - a.listedAt)
-    .map((skin) => ({ name: `${skin.type} | ${skin.title}`, image: skin.img, price: skin.price }))
+    .map((skin) => ({
+      name: `${skin.type} | ${skin.title}`,
+      image: skin.img,
+      price: skin.price,
+      rarity: skin.rarity,
+      float: skin.storedFloat,
+    }))
 
   const fromCatalog = (colors: string[]): ArtCard[] => {
     if (!catalog) return []
+    const wanted = new Set(colors.map((color) => color.toLowerCase()))
     const items: ArtCard[] = []
     for (const [weapon, entry] of Object.entries(catalog)) {
       for (const skin of entry.skins) {
-        if (!colors.includes(skin.color) || !skin.image) continue
+        const color = skin.color.toLowerCase()
+        const rarity = CATALOG_RARITY[color]
+        if (!rarity || !wanted.has(color) || !skin.image) continue
         items.push({
           name: `${weapon} | ${skinLabel(skin)}`,
           image: skin.image,
           price: priceRevision >= 0 ? skinQuotePrice(weapon, skin) : null,
+          rarity,
         })
       }
     }

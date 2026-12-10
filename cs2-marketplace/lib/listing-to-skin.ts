@@ -75,6 +75,7 @@ export function listingToSkin(listing: Listing): Skin & { listingId: string } {
     img: listing.img || "/placeholder.svg",
     stickers: [],
     hasFloat,
+    storedFloat: hasFloat && listing.float != null && Number.isFinite(listing.float) ? listing.float : undefined,
     patternSeed: hasFloat ? listing.patternSeed : undefined,
     phase: hasFloat ? listing.phase : undefined,
     marketHashName: listing.marketHashName,
