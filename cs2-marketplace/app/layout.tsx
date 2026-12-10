@@ -49,7 +49,20 @@ export default function RootLayout({
   return (
     <html lang="tr" className={`${inter.variable} ${display.variable} bg-background`} suppressHydrationWarning>
       <body className="font-sans antialiased">
-        <RootProviders>{children}</RootProviders>
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[#0B0D14]">
+          <div className="absolute top-[10%] left-[-8%] h-[34rem] w-[34rem] rounded-full bg-[#C6F432] opacity-[0.06] blur-[120px]" />
+          <div className="absolute top-[16%] right-[-10%] h-[38rem] w-[38rem] rounded-full bg-[#8847FF] opacity-[0.08] blur-[120px]" />
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage: "radial-gradient(rgba(238,240,247,0.03) 1px, transparent 1px)",
+              backgroundSize: "24px 24px",
+            }}
+          />
+        </div>
+        <div className="relative z-10">
+          <RootProviders>{children}</RootProviders>
+        </div>
         {process.env.NODE_ENV === 'production' && <AnalyticsLoader />}
         <script dangerouslySetInnerHTML={{ __html: `
   const observer = new MutationObserver(() => {

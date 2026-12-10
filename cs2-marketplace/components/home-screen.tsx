@@ -141,7 +141,7 @@ export function HomeScreen({
   }, [phase, slide, from])
 
   return (
-    <div className="mx-auto flex w-full max-w-[1296px] flex-col gap-6 px-6 py-6 text-[#EEF0F7]">
+    <div className="mx-auto flex w-full max-w-[1520px] flex-col gap-6 px-6 py-6 text-[#EEF0F7]">
       <section
         className="grid items-center overflow-hidden rounded-[28px] border border-[#232839] md:min-h-[572px] md:grid-cols-[1.05fr_0.95fr]"
         style={{ background: "linear-gradient(115deg, #1B1546 0%, #10132B 52%, #0B0D14 100%)" }}

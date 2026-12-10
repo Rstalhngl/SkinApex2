@@ -133,7 +133,7 @@ export function ItemPage({ listingId }: { listingId: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0D14] pb-16 text-[#EEF0F7]">
+    <div className="min-h-screen pb-16 text-[#EEF0F7]">
       <LiveTicker />
       <div className="sticky top-0 z-50">
         <SiteHeader onResetFilters={() => router.push("/")} onShowMyListings={() => router.push("/market")} />
@@ -151,7 +151,7 @@ export function ItemPage({ listingId }: { listingId: string }) {
         />
       </div>
 
-      <main className="mx-auto w-full max-w-[1296px] px-6 py-6">
+      <main className="mx-auto w-full max-w-[1520px] px-6 py-6">
         {!ready ? (
           <div className="h-[520px] animate-pulse rounded-[28px] border border-[#232839] bg-[#12151F]" />
         ) : !skin || !listing ? (

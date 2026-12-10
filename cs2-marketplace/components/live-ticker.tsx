@@ -146,7 +146,7 @@ export function LiveTicker() {
 
   return (
     <div className="box-border h-9 shrink-0 overflow-hidden border-b border-[#232839] bg-[#0B0D14]">
-      <div className="relative mx-auto flex h-full w-full max-w-[1296px] items-center gap-4 px-6">
+      <div className="relative mx-auto flex h-full w-full max-w-[1520px] items-center gap-4 px-6">
       <div data-live-sales className="flex shrink-0 items-center gap-1.5 rounded bg-success/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-success">
         <span className="relative flex h-1.5 w-1.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
