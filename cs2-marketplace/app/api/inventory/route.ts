@@ -14,6 +14,7 @@ import {
   saveInventorySnapshot,
   type InventorySnapshot,
 } from "@/lib/inventory-snapshot-store"
+import { snapshotHasInspectPayload } from "@/lib/inspect-backfill"
 import { cacheUserAssetIds, rememberInspectLinks } from "@/lib/steam-inventory"
 import { cancelActiveListingsForSeller } from "@/lib/listings-store"
 import { publishListingsChanged } from "@/lib/ws-publish"
@@ -215,6 +216,9 @@ function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[], 
       patternSeed: hasFloat ? wear.patternSeed : undefined,
       phase: hasFloat ? phase : undefined,
       inspectLink: resolveInspectLink(desc, steamId, asset.assetid, asset.asset_properties),
+      assetProperties: asset.asset_properties?.length ? asset.asset_properties : undefined,
+      inspectActions: desc.actions?.length ? desc.actions : undefined,
+      marketActions: desc.market_actions?.length ? desc.market_actions : undefined,
     })
   }
 
@@ -237,8 +241,9 @@ export async function GET(request: NextRequest) {
   }
 
   const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1"
+  const forceLive = request.nextUrl.searchParams.get("forceLive") === "1"
 
-  if (forceRefresh) {
+  if (forceRefresh && !forceLive) {
     const now = Date.now()
     let burst = refreshBurstByUser.get(steamId)
     if (!burst || now > burst.resetAt) {
@@ -268,24 +273,39 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  if (!forceRefresh && cached && Date.now() - cached.at < INV_RESPONSE_CACHE_MS) {
-    return NextResponse.json({ items: cached.items, total: cached.total, cached: true })
+  const snapshotMissingProperties = cached ? !snapshotHasInspectPayload(cached.items) : false
+  if (!forceLive && !forceRefresh && cached && Date.now() - cached.at < INV_RESPONSE_CACHE_MS) {
+    return NextResponse.json({ items: cached.items, total: cached.total, cached: true, snapshotMissingProperties })
   }
 
   const rateLimitMs = getSteamInventoryRateLimitRemainingMs()
   if (rateLimitMs > 0) {
+    const retryAfterSeconds = Math.ceil(rateLimitMs / 1000)
+    if (forceLive) {
+      return NextResponse.json(
+        {
+          error: "steam_429",
+          items: [],
+          retryAfterSeconds,
+          snapshotMissingProperties,
+        },
+        { status: 429 },
+      )
+    }
     const staleRes = await returnStaleIfAny(steamId, "steam_429")
     if (staleRes) return staleRes
     return NextResponse.json({
       error: "steam_429",
       items: [],
-      retryAfterSeconds: Math.ceil(rateLimitMs / 1000),
+      retryAfterSeconds,
     })
   }
 
-  const lastFetch = lastSteamFetchAt.get(steamId) ?? cached?.at ?? 0
+  const lastFetch = forceLive || snapshotMissingProperties
+    ? 0
+    : (lastSteamFetchAt.get(steamId) ?? cached?.at ?? 0)
   const userGapRemaining = lastFetch + MIN_STEAM_FETCH_GAP_MS - Date.now()
-  if (userGapRemaining > 0) {
+  if (!forceLive && userGapRemaining > 0) {
     if (cached) {
       return NextResponse.json({
         items: cached.items,
@@ -320,6 +340,20 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "private", items: [], listingsClosed })
     }
     if (msg.startsWith("steam_")) {
+      if (forceLive) {
+        const retryAfterSeconds = msg === "steam_429"
+          ? Math.ceil(getSteamInventoryRateLimitRemainingMs() / 1000) || undefined
+          : undefined
+        return NextResponse.json(
+          {
+            error: msg,
+            items: [],
+            ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+            snapshotMissingProperties: cached ? !snapshotHasInspectPayload(cached.items) : false,
+          },
+          { status: msg === "steam_429" ? 429 : 503 },
+        )
+      }
       const staleRes = await returnStaleIfAny(steamId, msg)
       if (staleRes) return staleRes
       const retryAfterSeconds =

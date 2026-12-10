@@ -275,6 +275,19 @@ test("listing ownership uses a snapshot or a stored listing without calling Stea
   assert.equal(tradedAway.error, "not_found")
   assert.equal(calls, 0)
 
+  const needsLive = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 2 * 60_000, assetIds: [assetId], inspectReady: false },
+    storedAssetIds: [assetId],
+  }, async () => {
+    calls += 1
+    return new Set([assetId])
+  })
+  assert.equal(needsLive.ok, true)
+  assert.equal(needsLive.source, "steam")
+  assert.equal(calls, 1)
+
   const fetched = await mod.resolveListingOwnership({
     now,
     assetId,
@@ -374,4 +387,53 @@ test("steam limit message names the wait and the typed price is kept", async () 
   const kept = errors.nextListingPriceDraft("asset-1", opened.assetId, 99)
   assert.equal(kept.price, null)
   assert.equal(errors.nextListingPriceDraft(null, kept.assetId, 171.12).price, "")
+})
+
+test("inspect backfill uses the stored certificate and skips a snapshot that lacks one", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/inspect-backfill.ts")).href)
+  const seller = "76561198000000000"
+  const assetId = "54536438119"
+  const certificate = "AABBCCDD1122"
+  const ready = mod.planInspectBackfill(
+    [{ id: "listing-1", sellerId: seller, assetId, status: "active", marketHashName: "AK-47 | Ice Coaled (Field-Tested)" }],
+    new Map([[seller, { items: [{
+      assetId,
+      assetProperties: [
+        { propertyid: 1, int_value: "973" },
+        { propertyid: 2, float_value: "0.246803984" },
+        { propertyid: 6, string_value: certificate },
+      ],
+    }] }]]),
+  )
+  assert.equal(ready.updates.length, 1)
+  assert.equal(ready.updates[0].inspectLink, `steam://run/730//+csgo_econ_action_preview%20${certificate}`)
+  assert.equal(ready.updates[0].float, 0.246803984)
+  assert.equal(ready.updates[0].patternSeed, 973)
+  assert.equal(ready.sellersMissingCertificate.length, 0)
+
+  const missing = mod.planInspectBackfill(
+    [{ id: "listing-2", sellerId: seller, assetId, status: "active" }],
+    new Map([[seller, { items: [{ assetId, exterior: "Field-Tested", hasFloat: true }] }]]),
+  )
+  assert.equal(missing.updates.length, 0)
+  assert.match(missing.skipped[0].reason, /property 6 item certificate/)
+  assert.match(missing.skipped[0].reason, /live Steam fetch is required/)
+  assert.deepEqual(missing.sellersMissingCertificate, [seller])
+
+  const merged = mod.applySteamInspectToSnapshotItems(
+    seller,
+    [{ assetId, name: "AK-47 | Ice Coaled", exterior: "Field-Tested" }],
+    [{
+      assetid: assetId,
+      classid: "1",
+      instanceid: "2",
+      asset_properties: [{ propertyid: 6, string_value: certificate }, { propertyid: 2, float_value: "0.2468" }],
+    }],
+    [{ classid: "1", instanceid: "2", actions: [{ link: "steam://run/730//+csgo_econ_action_preview%20%propid:6%" }] }],
+  )
+  assert.equal(merged[0].name, "AK-47 | Ice Coaled")
+  assert.equal(merged[0].inspectLink, `steam://run/730//+csgo_econ_action_preview%20${certificate}`)
+  assert.equal(merged[0].float, 0.2468)
+  assert.equal(mod.snapshotHasInspectPayload(merged), true)
+  assert.equal(mod.snapshotHasInspectPayload([{ assetId, exterior: "Field-Tested" }]), false)
 })

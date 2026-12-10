@@ -4,6 +4,12 @@ export const LISTING_OWNERSHIP_WINDOW_MS = 10 * 60_000
 export type ListingOwnershipSnapshot = {
   fetchedAt: number
   assetIds: readonly string[]
+  /**
+   * False when the saved snapshot has no item certificate. That snapshot is
+   * stale for inspect data, so the freshness window must not skip a live fetch.
+   * Omit it when the caller is only checking ownership.
+   */
+  inspectReady?: boolean
 }
 
 export type ListingOwnershipDecision =
@@ -26,7 +32,12 @@ export function decideListingOwnership(input: {
   const windowMs = input.windowMs ?? LISTING_OWNERSHIP_WINDOW_MS
   const snapshot = input.snapshot
   const age = snapshot == null ? Number.POSITIVE_INFINITY : input.now - snapshot.fetchedAt
-  const fresh = snapshot != null && age >= 0 && age <= windowMs
+  const withinWindow = snapshot != null && age >= 0 && age <= windowMs
+  if (snapshot?.inspectReady === false) {
+    if (withinWindow && !snapshot.assetIds.includes(input.assetId)) return { action: "deny" }
+    return { action: "fetch" }
+  }
+  const fresh = withinWindow
   if (fresh && snapshot) {
     return snapshot.assetIds.includes(input.assetId)
       ? { action: "allow", source: "snapshot" }

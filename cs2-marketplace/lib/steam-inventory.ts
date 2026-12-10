@@ -1,7 +1,8 @@
 import { fetchSteamInventoryPage } from "@/lib/steam-community-inventory"
 import { inspectLinksFromInventory } from "@/lib/inspect-link"
+import { applySteamInspectToSnapshotItems, snapshotHasInspectPayload } from "@/lib/inspect-backfill"
 import { resolveListingOwnership, type ListingOwnershipResult } from "@/lib/listing-ownership"
-import { getInventorySnapshot } from "@/lib/inventory-snapshot-store"
+import { getInventorySnapshot, saveInventorySnapshot } from "@/lib/inventory-snapshot-store"
 import { backfillListingInspectLinks, readListingsStore } from "@/lib/listings-store"
 
 const CACHE_MS = 120_000
@@ -82,7 +83,28 @@ export async function fetchUserAssetIds(
   const ids = new Set(assets.map((a) => a.assetid))
   assetCache.set(steamId, { ids, at: Date.now() })
   rememberInspectLinks(steamId, inspectLinksFromInventory(assets, descriptions, steamId))
+  await persistInspectPayload(steamId, assets, descriptions)
   return ids
+}
+
+async function persistInspectPayload(
+  steamId: string,
+  assets: SteamAsset[],
+  descriptions: SteamInspectDescription[],
+): Promise<void> {
+  try {
+    const previous = await getInventorySnapshot(steamId)
+    if (!previous) return
+    const items = applySteamInspectToSnapshotItems(steamId, previous.items, assets, descriptions)
+    if (!snapshotHasInspectPayload(items)) return
+    await saveInventorySnapshot(steamId, {
+      items,
+      total: previous.total || items.length,
+      fetchedAt: Date.now(),
+    })
+  } catch (err) {
+    console.error("Inspect payload snapshot save failed:", err)
+  }
 }
 
 export async function verifyAssetOwnership(
@@ -126,7 +148,11 @@ export async function verifyListingOwnership(
       now: Date.now(),
       assetId,
       snapshot: snapshot
-        ? { fetchedAt: snapshot.fetchedAt, assetIds: snapshot.items.map((item) => item.assetId) }
+        ? {
+            fetchedAt: snapshot.fetchedAt,
+            assetIds: snapshot.items.map((item) => item.assetId),
+            inspectReady: snapshotHasInspectPayload(snapshot.items),
+          }
         : null,
       storedAssetIds: mine.map((listing) => listing.assetId),
     },
