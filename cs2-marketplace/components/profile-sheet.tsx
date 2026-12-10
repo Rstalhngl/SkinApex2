@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   ExternalLink, Lock, Package, Pencil, RefreshCw, Tag, User, XCircle,
 } from "lucide-react"
@@ -33,7 +33,7 @@ import { getMarketReferencePriceTry } from "@/lib/cs2-api"
 import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
 import { useCurrency } from "@/lib/currency"
 import { usableSteamName } from "@/lib/steam-name"
-import { listingErrorMessage } from "@/lib/listing-errors"
+import { listingErrorMessage, nextListingPriceDraft } from "@/lib/listing-errors"
 import { fetchWalletData, fetchWithdrawals, type WalletTransaction, type WithdrawalRecord, type WithdrawalStatus } from "@/lib/user-data-client"
 import { fetchOwnInventory, type InventoryClientError } from "@/lib/inventory-client"
 import type { InventoryItem } from "@/lib/inventory-types"
@@ -566,15 +566,14 @@ function ListingDialog({
 }) {
   const [price, setPrice] = useState("")
   const [saving, setSaving] = useState(false)
+  const priceAsset = useRef<string | null>(null)
   useCurrency()
 
   useEffect(() => {
-    if (open) {
-      setPrice(refPrice != null ? String(refPrice) : "")
-    } else {
-      setPrice("")
-    }
-  }, [open, refPrice])
+    const next = nextListingPriceDraft(open ? item?.assetId ?? null : null, priceAsset.current, refPrice)
+    priceAsset.current = next.assetId
+    if (next.price != null) setPrice(next.price)
+  }, [open, item, refPrice])
 
   if (!open || !item) return null
 
@@ -797,7 +796,7 @@ export function ProfileSheet({ trigger, initialTab = "profile" }: { trigger?: Re
             return false
           }
           if (!result.listing) {
-            const msg = listingErrorMessage(result.error, t)
+            const msg = listingErrorMessage(result.error, t, { retryAfterSeconds: result.retryAfterSeconds })
             toast.error(msg.title)
             return false
           }

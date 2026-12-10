@@ -59,15 +59,20 @@ export async function createListing(
 export async function createListingWithError(
   item: InventoryItem,
   priceTry: number,
-): Promise<{ listing?: Listing; error?: string; depositRequired?: boolean; botTradeUrl?: string | null }> {
+): Promise<{ listing?: Listing; error?: string; retryAfterSeconds?: number; depositRequired?: boolean; botTradeUrl?: string | null }> {
   try {
     const res = await apiFetch("/api/listings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ item, priceTry }),
     })
-    const data = await res.json().catch(() => ({}))
-    if (!res.ok) return { error: (data as { error?: string }).error ?? "failed" }
+    const data = await res.json().catch(() => ({})) as { error?: string; retryAfterSeconds?: number; listing?: Listing; depositRequired?: boolean; botTradeUrl?: string | null }
+    if (!res.ok) {
+      return {
+        error: data.error ?? "failed",
+        retryAfterSeconds: typeof data.retryAfterSeconds === "number" ? data.retryAfterSeconds : undefined,
+      }
+    }
 
     const listing = (data as { listing?: Listing }).listing
     if (!listing?.id) return { error: "failed" }

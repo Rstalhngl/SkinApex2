@@ -1,6 +1,15 @@
 import { execFile } from "child_process"
+import { randomBytes } from "crypto"
+import { promises as fs } from "fs"
+import { tmpdir } from "os"
+import path from "path"
 import { promisify } from "util"
 import { gunzipSync, inflateSync } from "zlib"
+import {
+  parseRetryAfterMs,
+  steamInventoryLimiter,
+  SteamRetryableError,
+} from "./steam-inventory-gate"
 
 const execFileAsync = promisify(execFile)
 
@@ -8,8 +17,6 @@ const PAGE_SIZE = 2000
 const STEAM_FETCH_MS = 8_000
 const CURL_MAX_TIME_SEC = "8"
 const CURL_KILL_MS = 10_000
-const MIN_GAP_MS = Number(process.env.STEAM_INVENTORY_GAP_MS) || 0
-const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 250
 
 /**
  * steamcommunity.com answers a normal browser immediately and returns 429
@@ -18,29 +25,9 @@ const PAGE_GAP_MS = Number(process.env.STEAM_INVENTORY_PAGE_GAP_MS) || 250
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-let lastFetchAt = 0
-let lastFetchSteamId: string | null = null
-let fetchChain: Promise<void> = Promise.resolve()
-
-/** Kept for callers. Inventory loads are not blocked after a single Steam 429. */
+/** Remaining global Steam cooldown after a 429 or 5xx. */
 export function getSteamInventoryRateLimitRemainingMs(): number {
-  return 0
-}
-
-/** Serialize Steam Community inventory calls — one IP, strict rate limits. */
-async function throttleSteamCommunity(steamId: string, paginationPage: boolean): Promise<void> {
-  const run = async () => {
-    const now = Date.now()
-    const gap =
-      paginationPage && lastFetchSteamId === steamId ? PAGE_GAP_MS : MIN_GAP_MS
-    const wait = lastFetchAt + gap - now
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait))
-    lastFetchAt = Date.now()
-    lastFetchSteamId = steamId
-  }
-  const next = fetchChain.then(run, run)
-  fetchChain = next.then(() => undefined, () => undefined)
-  await next
+  return steamInventoryLimiter.remainingMs()
 }
 
 function decodeBody(buffer: Buffer, encoding: string): string {
@@ -123,42 +110,56 @@ function parseInventoryJson(jsonStr: string): SteamInventoryPageRaw {
   return data
 }
 
+function throwForStatus(status: number, retryAfterMs?: number, emptyBody = false): never {
+  if (status === 403 || status === 401) throw new Error("private")
+  if (status === 429 || emptyBody) throw new SteamRetryableError(429, retryAfterMs)
+  if (status >= 500) throw new SteamRetryableError(status, retryAfterMs)
+  throw new Error(`steam_${status}`)
+}
+
 async function curlInventoryOnce(url: string, steamId: string): Promise<SteamInventoryPageRaw> {
   const curlBin = process.env.CURL_PATH?.trim() || "/usr/bin/curl"
-  const { stdout } = await execFileAsync(
-    curlBin,
-    [
-      "-sS",
-      "--compressed",
-      "--connect-timeout",
-      "5",
-      "--max-time",
-      CURL_MAX_TIME_SEC,
-      "-w",
-      "\n%{http_code}",
-      "-H",
-      `User-Agent: ${BROWSER_UA}`,
-      "-H",
-      "Accept: application/json, text/javascript, */*; q=0.01",
-      "-H",
-      "Accept-Language: en-US,en;q=0.9",
-      "-H",
-      `Referer: https://steamcommunity.com/profiles/${steamId}/inventory`,
-      url,
-    ],
-    { maxBuffer: 32 * 1024 * 1024, timeout: CURL_KILL_MS },
-  )
-  const lines = stdout.trimEnd().split("\n")
-  const statusLine = lines.pop() ?? ""
-  const httpCode = Number.parseInt(statusLine, 10)
-  const body = lines.join("\n")
-  if (httpCode === 403 || httpCode === 401) throw new Error("private")
-  if (httpCode === 429) throw new Error("steam_429")
-  if (httpCode < 200 || httpCode >= 300) throw new Error(`steam_${httpCode}`)
-  if (!body.trim() || body.trim() === "null") {
-    throw new Error(httpCode === 200 ? "steam_429" : "steam_unavailable")
+  const headerPath = path.join(tmpdir(), `steam-inv-${process.pid}-${randomBytes(4).toString("hex")}.hdr`)
+  try {
+    const { stdout } = await execFileAsync(
+      curlBin,
+      [
+        "-sS",
+        "--compressed",
+        "--connect-timeout",
+        "5",
+        "--max-time",
+        CURL_MAX_TIME_SEC,
+        "-D",
+        headerPath,
+        "-w",
+        "\n%{http_code}",
+        "-H",
+        `User-Agent: ${BROWSER_UA}`,
+        "-H",
+        "Accept: application/json, text/javascript, */*; q=0.01",
+        "-H",
+        "Accept-Language: en-US,en;q=0.9",
+        "-H",
+        `Referer: https://steamcommunity.com/profiles/${steamId}/inventory`,
+        url,
+      ],
+      { maxBuffer: 32 * 1024 * 1024, timeout: CURL_KILL_MS },
+    )
+    const headerText = await fs.readFile(headerPath, "utf8").catch(() => "")
+    const retryAfter = parseRetryAfterMs(headerText.match(/^retry-after:\s*(.+)$/im)?.[1])
+    const lines = stdout.trimEnd().split("\n")
+    const statusLine = lines.pop() ?? ""
+    const httpCode = Number.parseInt(statusLine, 10)
+    const body = lines.join("\n")
+    if (httpCode === 403 || httpCode === 401) throw new Error("private")
+    if (httpCode === 429 || httpCode >= 500) throw new SteamRetryableError(httpCode, retryAfter)
+    if (httpCode < 200 || httpCode >= 300) throw new Error(`steam_${httpCode}`)
+    if (!body.trim() || body.trim() === "null") throwForStatus(httpCode === 200 ? 429 : httpCode, retryAfter, true)
+    return parseInventoryJson(body)
+  } finally {
+    await fs.unlink(headerPath).catch(() => undefined)
   }
-  return parseInventoryJson(body)
 }
 
 function curlFailure(err: unknown): Error {
@@ -201,7 +202,9 @@ async function fetchInventoryJsonViaWebApi(
     { cache: "no-store", signal: AbortSignal.timeout(STEAM_FETCH_MS) },
   )
   if (res.status === 403 || res.status === 401) throw new Error("private")
-  if (res.status === 429) throw new Error("steam_429")
+  if (res.status === 429 || res.status >= 500) {
+    throw new SteamRetryableError(res.status, parseRetryAfterMs(res.headers.get("retry-after")))
+  }
   if (!res.ok) throw new Error(`steam_${res.status}`)
   const body = (await res.json()) as { response?: SteamInventoryPageRaw & { success?: boolean | number } }
   const data = body.response
@@ -212,16 +215,13 @@ async function fetchInventoryJsonViaWebApi(
   return data
 }
 
-async function fetchInventoryJson(
+async function loadInventoryOnce(
   steamId: string,
   startAssetId?: string,
 ): Promise<SteamInventoryPageRaw> {
   const params = new URLSearchParams({ l: "english", count: String(PAGE_SIZE) })
   if (startAssetId) params.set("start_assetid", startAssetId)
-
   const url = `https://steamcommunity.com/inventory/${steamId}/730/2?${params}`
-
-  await throttleSteamCommunity(steamId, Boolean(startAssetId))
 
   try {
     const fromApi = await fetchInventoryJsonViaWebApi(steamId, startAssetId)
@@ -246,24 +246,41 @@ async function fetchInventoryJson(
     })
 
     if (res.status === 403 || res.status === 401) throw new Error("private")
-    if (res.status === 429 || res.status === 503) throw new Error(res.status === 429 ? "steam_429" : "steam_503")
+    const retryAfter = parseRetryAfterMs(res.headers.get("retry-after"))
+    if (res.status === 429 || res.status >= 500) throw new SteamRetryableError(res.status, retryAfter)
     if (!res.ok) throw new Error(`steam_${res.status}`)
 
     const buffer = Buffer.from(await res.arrayBuffer())
     const encoding = res.headers.get("content-encoding") || ""
     const jsonStr = decodeBody(buffer, encoding)
-    if (!jsonStr || jsonStr.trim() === "null") throw new Error("steam_429")
+    if (!jsonStr || jsonStr.trim() === "null") throw new SteamRetryableError(429, retryAfter)
     return parseInventoryJson(jsonStr)
   } catch (e: unknown) {
+    if (e instanceof SteamRetryableError) throw e
     const msg = e instanceof Error ? e.message : String(e)
     if (msg === "private") throw e
     return fetchInventoryJsonViaCurl(url, steamId)
   }
 }
 
+async function fetchInventoryJson(
+  steamId: string,
+  startAssetId: string | undefined,
+  bypassCache: boolean,
+): Promise<SteamInventoryPageRaw> {
+  return steamInventoryLimiter.run({
+    steamId,
+    cacheKey: `${steamId}:${startAssetId ?? ""}`,
+    bypassCache,
+    continuation: Boolean(startAssetId),
+    perform: () => loadInventoryOnce(steamId, startAssetId),
+  })
+}
+
 export async function fetchSteamInventoryPage<TAsset, TDesc>(
   steamId: string,
   startAssetId?: string,
+  opts?: { bypassCache?: boolean },
 ): Promise<{
   assets: TAsset[]
   descriptions: TDesc[]
@@ -271,7 +288,7 @@ export async function fetchSteamInventoryPage<TAsset, TDesc>(
   more: boolean
   lastAssetId?: string
 }> {
-  const data = await fetchInventoryJson(steamId, startAssetId)
+  const data = await fetchInventoryJson(steamId, startAssetId, Boolean(opts?.bypassCache))
   return {
     assets: attachAssetProperties(data.assets || [], data.asset_properties) as TAsset[],
     descriptions: (data.descriptions || []) as TDesc[],

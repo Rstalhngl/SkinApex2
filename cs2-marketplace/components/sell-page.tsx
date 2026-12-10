@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { LifeBuoy, Lock, Package, Pencil, RefreshCw } from "lucide-react"
 import { SiteHeader } from "@/components/site-header"
@@ -12,7 +12,7 @@ import { useCurrency } from "@/lib/currency"
 import { fetchOwnInventory } from "@/lib/inventory-client"
 import type { InventoryItem } from "@/lib/inventory-types"
 import { createListingWithError, cancelListing, getActiveListings, subscribeListings, syncListings, updateListingPrice, type Listing } from "@/lib/listings"
-import { listingErrorMessage } from "@/lib/listing-errors"
+import { listingErrorMessage, nextListingPriceDraft } from "@/lib/listing-errors"
 import { getMarketReferencePriceTry } from "@/lib/cs2-api"
 import { formatPrice } from "@/lib/skins"
 import { startSteamLogin } from "@/lib/steam-login"
@@ -147,7 +147,7 @@ export function SellPage() {
       return false
     }
     if (!result.listing) {
-      toast.error(listingErrorMessage(result.error, t).title)
+      toast.error(listingErrorMessage(result.error, t, { retryAfterSeconds: result.retryAfterSeconds }).title)
       return false
     }
     toast.success(result.depositRequired ? t("listings.depositRequired") : t("listings.listedSuccess"))
@@ -360,9 +360,12 @@ function ListDialog({
   )
   const [price, setPrice] = useState("")
   const [saving, setSaving] = useState(false)
+  const priceAsset = useRef<string | null>(null)
 
   useEffect(() => {
-    setPrice(refPrice != null ? String(refPrice) : "")
+    const next = nextListingPriceDraft(item?.assetId ?? null, priceAsset.current, refPrice)
+    priceAsset.current = next.assetId
+    if (next.price != null) setPrice(next.price)
   }, [item, refPrice])
 
   const priceNum = parseFloat(price) || 0

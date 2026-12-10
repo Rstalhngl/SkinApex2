@@ -1,6 +1,8 @@
 import { fetchSteamInventoryPage } from "@/lib/steam-community-inventory"
 import { inspectLinksFromInventory } from "@/lib/inspect-link"
-import { backfillListingInspectLinks } from "@/lib/listings-store"
+import { resolveListingOwnership, type ListingOwnershipResult } from "@/lib/listing-ownership"
+import { getInventorySnapshot } from "@/lib/inventory-snapshot-store"
+import { backfillListingInspectLinks, readListingsStore } from "@/lib/listings-store"
 
 const CACHE_MS = 120_000
 
@@ -52,20 +54,26 @@ function getCachedAssetIds(steamId: string): Set<string> | null {
 }
 
 /** Returns all asset IDs in a user's CS2 inventory (up to 6000 items). */
-export async function fetchUserAssetIds(steamId: string): Promise<Set<string>> {
-  const cached = getCachedAssetIds(steamId)
-  if (cached) return cached
+export async function fetchUserAssetIds(
+  steamId: string,
+  opts?: { bypassCache?: boolean },
+): Promise<Set<string>> {
+  if (!opts?.bypassCache) {
+    const cached = getCachedAssetIds(steamId)
+    if (cached) return cached
+  }
 
-  const page1 = await fetchSteamInventoryPage<SteamAsset, SteamInspectDescription>(steamId)
+  const pageOpts = { bypassCache: opts?.bypassCache }
+  const page1 = await fetchSteamInventoryPage<SteamAsset, SteamInspectDescription>(steamId, undefined, pageOpts)
   let assets = [...page1.assets]
   let descriptions = [...page1.descriptions]
 
   if (page1.more && page1.lastAssetId) {
-    const page2 = await fetchSteamInventoryPage<SteamAsset, SteamInspectDescription>(steamId, page1.lastAssetId)
+    const page2 = await fetchSteamInventoryPage<SteamAsset, SteamInspectDescription>(steamId, page1.lastAssetId, pageOpts)
     assets = [...assets, ...page2.assets]
     descriptions = [...descriptions, ...page2.descriptions]
     if (page2.more && page2.lastAssetId) {
-      const page3 = await fetchSteamInventoryPage<SteamAsset, SteamInspectDescription>(steamId, page2.lastAssetId)
+      const page3 = await fetchSteamInventoryPage<SteamAsset, SteamInspectDescription>(steamId, page2.lastAssetId, pageOpts)
       assets = [...assets, ...page3.assets]
       descriptions = [...descriptions, ...page3.descriptions]
     }
@@ -87,10 +95,8 @@ export async function verifyAssetOwnership(
     if (opts?.skipCache) {
       assetCache.delete(steamId)
       inspectCache.delete(steamId)
-      ids = await fetchUserAssetIds(steamId)
-    } else {
-      ids = await fetchUserAssetIds(steamId)
     }
+    ids = await fetchUserAssetIds(steamId, { bypassCache: opts?.skipCache })
     if (ids.has(assetId)) return { ok: true }
     return { ok: false, error: "not_found" }
   } catch (e: unknown) {
@@ -98,6 +104,39 @@ export async function verifyAssetOwnership(
     if (msg === "private") return { ok: false, error: "private" }
     return { ok: false, error: "steam_unavailable" }
   }
+}
+
+const OWNED_LISTING_STATUSES = new Set(["active", "cancelled", "pending_deposit"])
+
+/**
+ * Listing create and re-publish. A snapshot inside the freshness window, or a
+ * stored listing for this asset, answers without a Steam call.
+ */
+export async function verifyListingOwnership(
+  steamId: string,
+  assetId: string,
+): Promise<ListingOwnershipResult & { inspectLink?: string }> {
+  const snapshot = await getInventorySnapshot(steamId)
+  const store = await readListingsStore()
+  const mine = store.listings.filter(
+    (listing) => listing.sellerId === steamId && listing.assetId === assetId && OWNED_LISTING_STATUSES.has(listing.status),
+  )
+  const result = await resolveListingOwnership(
+    {
+      now: Date.now(),
+      assetId,
+      snapshot: snapshot
+        ? { fetchedAt: snapshot.fetchedAt, assetIds: snapshot.items.map((item) => item.assetId) }
+        : null,
+      storedAssetIds: mine.map((listing) => listing.assetId),
+    },
+    () => fetchUserAssetIds(steamId),
+  )
+  if (!result.ok) return result
+  const inspectLink = getCachedInspectLink(steamId, assetId)
+    ?? snapshot?.items.find((item) => item.assetId === assetId)?.inspectLink
+    ?? mine.find((listing) => listing.inspectLink)?.inspectLink
+  return inspectLink ? { ...result, inspectLink } : result
 }
 
 /** @deprecated Use verifyAssetOwnership for structured errors. */

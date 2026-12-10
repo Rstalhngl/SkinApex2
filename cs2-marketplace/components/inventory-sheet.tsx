@@ -40,7 +40,7 @@ import { getMarketReferencePriceTry } from "@/lib/cs2-api"
 import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
 import { formatPrice } from "@/lib/skins"
 import { createListingWithError } from "@/lib/listings"
-import { listingErrorMessage } from "@/lib/listing-errors"
+import { listingErrorMessage, nextListingPriceDraft } from "@/lib/listing-errors"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 
@@ -91,14 +91,13 @@ function ListingDialog({
   useCurrency()
   const [price, setPrice] = useState<string>("")
   const [saving, setSaving] = useState(false)
+  const priceAsset = useRef<string | null>(null)
 
   useEffect(() => {
-    if (open) {
-      setPrice(refPrice != null ? String(refPrice) : "")
-    } else {
-      setPrice("")
-    }
-  }, [open, refPrice])
+    const next = nextListingPriceDraft(open ? item?.assetId ?? null : null, priceAsset.current, refPrice)
+    priceAsset.current = next.assetId
+    if (next.price != null) setPrice(next.price)
+  }, [open, item, refPrice])
 
   if (!open || !item) return null
 
@@ -468,7 +467,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
       return false
     }
     if (!result.listing) {
-      const msg = listingErrorMessage(result.error, t)
+      const msg = listingErrorMessage(result.error, t, { retryAfterSeconds: result.retryAfterSeconds })
       toast.error(msg.title)
       return false
     }

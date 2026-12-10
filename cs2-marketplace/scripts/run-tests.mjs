@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { spawnSync } from "node:child_process"
+import { register } from "node:module"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
+register(pathToFileURL(join(root, "scripts/ts-resolve.mjs")).href)
 
 test("checkout errors handle item_not_deposited", () => {
   const src = readFileSync(join(root, "lib/checkout-errors.ts"), "utf8")
@@ -220,4 +222,156 @@ test("inspect links only fill Steam's own preview template", async () => {
     [{ assetid: asset, asset_properties: [{ propertyid: 6, string_value: certificate }] }],
   )
   assert.equal(untouched[0].asset_properties[0].propertyid, 2)
+})
+
+test("listing ownership uses a snapshot or a stored listing without calling Steam", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/listing-ownership.ts")).href)
+  const route = readFileSync(join(root, "app/api/listings/route.ts"), "utf8")
+  assert.match(route, /verifyListingOwnership/)
+  assert.doesNotMatch(route, /skipCache/)
+  const now = 1_700_000_000_000
+  const assetId = "54536438119"
+  let calls = 0
+  const boom = async () => {
+    calls += 1
+    throw new Error("steam called")
+  }
+
+  const fromSnapshot = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 5 * 60_000, assetIds: [assetId] },
+    storedAssetIds: [],
+  }, boom)
+  assert.equal(fromSnapshot.ok, true)
+  assert.equal(fromSnapshot.source, "snapshot")
+
+  const republish = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: null,
+    storedAssetIds: [assetId],
+  }, boom)
+  assert.equal(republish.ok, true)
+  assert.equal(republish.source, "listing")
+
+  const stillCached = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 30 * 60_000, assetIds: [assetId] },
+    storedAssetIds: [],
+  }, boom)
+  assert.equal(stillCached.ok, true)
+  assert.equal(stillCached.source, "snapshot")
+  assert.equal(calls, 0)
+
+  const tradedAway = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 60_000, assetIds: [] },
+    storedAssetIds: [assetId],
+  }, boom)
+  assert.equal(tradedAway.ok, false)
+  assert.equal(tradedAway.error, "not_found")
+  assert.equal(calls, 0)
+
+  const fetched = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 11 * 60_000, assetIds: ["other"] },
+    storedAssetIds: [],
+  }, async () => new Set([assetId]))
+  assert.equal(fetched.ok, true)
+  assert.equal(fetched.source, "steam")
+})
+
+test("steam inventory backoff waits on 429 and honors Retry-After", async () => {
+  const gate = await import(pathToFileURL(join(root, "lib/steam-inventory-gate.ts")).href)
+  assert.equal(gate.parseRetryAfterMs("120", 0), 120_000)
+  assert.equal(gate.backoffDelayMs(0, undefined, () => 0), 1_000)
+  assert.equal(gate.backoffDelayMs(1, undefined, () => 0), 2_000)
+  assert.ok(gate.backoffDelayMs(0, 100, () => 0) >= 750)
+
+  const limiter = gate.createSteamInventoryLimiter({
+    random: () => 0,
+    maxInlineWaitMs: 5_000,
+    maxAttempts: 3,
+    sellerIntervalMs: 0,
+    pageIntervalMs: 0,
+  })
+  let calls = 0
+  const sleeps = []
+  const result = await limiter.run({
+    steamId: "seller",
+    cacheKey: "seller:retry",
+    now: () => 1_000_000,
+    sleep: async (ms) => { sleeps.push(ms) },
+    perform: async () => {
+      calls += 1
+      if (calls === 1) throw new gate.SteamRetryableError(429, 1_000)
+      return "ok"
+    },
+  })
+  assert.equal(result, "ok")
+  assert.equal(calls, 2)
+  assert.deepEqual(sleeps, [1_000])
+
+  const blocked = gate.createSteamInventoryLimiter({
+    random: () => 0,
+    maxInlineWaitMs: 2_000,
+    sellerIntervalMs: 0,
+  })
+  let blockedCalls = 0
+  await assert.rejects(
+    () => blocked.run({
+      steamId: "seller",
+      cacheKey: "seller:block",
+      now: () => 1_000_000,
+      sleep: async () => { throw new Error("tight loop") },
+      perform: async () => {
+        blockedCalls += 1
+        throw new gate.SteamRetryableError(429, 120_000)
+      },
+    }),
+    (error) => error instanceof gate.SteamInventoryRateLimitError && error.retryAfterSeconds === 120,
+  )
+  assert.equal(blockedCalls, 1)
+  assert.equal(blocked.remainingMs(1_000_000), 120_000)
+
+  const cached = gate.createSteamInventoryLimiter({ sellerIntervalMs: 0, cacheMs: 60_000 })
+  let cacheCalls = 0
+  const load = () => cached.run({
+    steamId: "seller",
+    cacheKey: "seller:cache",
+    now: () => 5_000,
+    sleep: async () => {},
+    perform: async () => {
+      cacheCalls += 1
+      return "page"
+    },
+  })
+  assert.equal(await load(), "page")
+  assert.equal(await load(), "page")
+  assert.equal(cacheCalls, 1)
+})
+
+test("steam limit message names the wait and the typed price is kept", async () => {
+  const errors = await import(pathToFileURL(join(root, "lib/listing-errors.ts")).href)
+  const i18n = readFileSync(join(root, "lib/i18n.tsx"), "utf8")
+  assert.match(i18n, /Steam is limiting requests, please try again in about \{minutes\} minutes/)
+  const t = (key, vars) => {
+    if (key === "listings.errorSteamLimited") {
+      return `Steam is limiting requests, please try again in about ${vars.minutes} minutes`
+    }
+    return key
+  }
+  assert.equal(
+    errors.listingErrorMessage("steam_rate_limited", t, { retryAfterSeconds: 90 }).title,
+    "Steam is limiting requests, please try again in about 2 minutes",
+  )
+  const opened = errors.nextListingPriceDraft("asset-1", null, 171.12)
+  assert.equal(opened.price, "171.12")
+  const kept = errors.nextListingPriceDraft("asset-1", opened.assetId, 99)
+  assert.equal(kept.price, null)
+  assert.equal(errors.nextListingPriceDraft(null, kept.assetId, 171.12).price, "")
 })
