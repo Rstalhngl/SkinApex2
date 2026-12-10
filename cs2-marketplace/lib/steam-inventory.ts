@@ -8,6 +8,7 @@ interface SteamAsset {
   assetid: string
   classid: string
   instanceid: string
+  asset_properties?: { propertyid: number; int_value?: string; float_value?: string; string_value?: string }[]
 }
 
 type SteamInspectDescription = {

@@ -26,6 +26,7 @@ import {
   type Skin,
 } from "@/lib/skins"
 import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { isInspectLink } from "@/lib/inspect-link"
 import { WEAR_BANDS } from "@/lib/float-wear"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -50,10 +51,6 @@ function finishBase(skin: Skin): string {
 
 function sameSkin(a: Skin, b: Skin): boolean {
   return finishBase(a) === finishBase(b) && a.isST === b.isST && a.isSV === b.isSV
-}
-
-function isInspectLink(value: string | undefined): value is string {
-  return !!value && value.startsWith("steam://rungame/730/") && value.includes("csgo_econ_action_preview")
 }
 
 export function ItemPage({ listingId }: { listingId: string }) {

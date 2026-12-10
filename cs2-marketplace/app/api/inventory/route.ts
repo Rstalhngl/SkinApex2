@@ -126,7 +126,7 @@ interface SteamAsset {
   instanceid: string
   assetid: string
   amount: string
-  asset_properties?: { propertyid: number; int_value?: string; float_value?: string }[]
+  asset_properties?: { propertyid: number; int_value?: string; float_value?: string; string_value?: string }[]
 }
 
 interface SteamDescription {
@@ -214,7 +214,7 @@ function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[], 
       float: hasFloat ? wear.float : undefined,
       patternSeed: hasFloat ? wear.patternSeed : undefined,
       phase: hasFloat ? phase : undefined,
-      inspectLink: resolveInspectLink(desc, steamId, asset.assetid),
+      inspectLink: resolveInspectLink(desc, steamId, asset.assetid, asset.asset_properties),
     })
   }
 

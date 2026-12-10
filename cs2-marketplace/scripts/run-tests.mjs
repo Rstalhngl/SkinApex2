@@ -186,4 +186,38 @@ test("inspect links only fill Steam's own preview template", async () => {
   )
   assert.equal(mod.resolveInspectLink({ actions: [] }, owner, asset), undefined)
   assert.equal(mod.resolveInspectLink({ actions: [{ name: "Inspect in Game...", link: "https://example.com" }] }, owner, asset), undefined)
+
+  const certificate = "AABBCCDD"
+  const current = "steam://run/730//+csgo_econ_action_preview%20%propid:6%"
+  assert.equal(
+    mod.resolveInspectLink(
+      { actions: [{ name: "Inspect in Game...", link: current }] },
+      owner,
+      asset,
+    ),
+    undefined,
+  )
+  assert.equal(
+    mod.resolveInspectLink(
+      { actions: [{ name: "Inspect in Game...", link: current }], market_actions: [{ name: "Inspect in Game...", link: current }] },
+      owner,
+      asset,
+      [{ propertyid: 6, string_value: certificate }],
+    ),
+    `steam://run/730//+csgo_econ_action_preview%20${certificate}`,
+  )
+  assert.equal(mod.isInspectLink(`steam://run/730//+csgo_econ_action_preview%20${certificate}`), true)
+  assert.equal(mod.isInspectLink("steam://run/730//+csgo_econ_action_preview%20%propid:6%"), false)
+
+  const inventory = await import(pathToFileURL(join(root, "lib/steam-community-inventory.ts")).href)
+  const attached = inventory.attachAssetProperties(
+    [{ assetid: asset, classid: "1", instanceid: "2" }],
+    [{ assetid: asset, asset_properties: [{ propertyid: 6, string_value: certificate }] }],
+  )
+  assert.equal(attached[0].asset_properties[0].string_value, certificate)
+  const untouched = inventory.attachAssetProperties(
+    [{ assetid: asset, asset_properties: [{ propertyid: 2, float_value: "0.2" }] }],
+    [{ assetid: asset, asset_properties: [{ propertyid: 6, string_value: certificate }] }],
+  )
+  assert.equal(untouched[0].asset_properties[0].propertyid, 2)
 })

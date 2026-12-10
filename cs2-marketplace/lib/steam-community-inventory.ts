@@ -60,15 +60,48 @@ function decodeBody(buffer: Buffer, encoding: string): string {
   return asText
 }
 
+export interface SteamAssetProperty {
+  propertyid: number
+  int_value?: string
+  float_value?: string
+  string_value?: string
+}
+
 export interface SteamInventoryPageRaw {
   assets: unknown[]
   descriptions: unknown[]
+  /**
+   * Current Steam inventories put wear, pattern, and the item certificate
+   * here, keyed by assetid, instead of on each asset.
+   */
+  asset_properties?: { assetid?: string; asset_properties?: SteamAssetProperty[] }[]
   total_inventory_count: number
   more?: number
   /** Current Steam community payload uses this instead of `more`. */
   more_items?: number | boolean
   last_assetid?: string
   success?: boolean | number
+}
+
+/** Copy the top-level property rows onto each asset. Assets that already have properties are left as Steam sent them. */
+export function attachAssetProperties<T>(
+  assets: T[],
+  rows: SteamInventoryPageRaw["asset_properties"],
+): T[] {
+  if (!rows?.length) return assets
+  const byId = new Map<string, SteamAssetProperty[]>()
+  for (const row of rows) {
+    if (!row?.assetid || !Array.isArray(row.asset_properties)) continue
+    byId.set(String(row.assetid), row.asset_properties)
+  }
+  if (byId.size === 0) return assets
+  return assets.map((asset) => {
+    if (!asset || typeof asset !== "object") return asset
+    const record = asset as { assetid?: string; asset_properties?: unknown }
+    const extra = record.assetid != null ? byId.get(String(record.assetid)) : undefined
+    if (!extra || (Array.isArray(record.asset_properties) && record.asset_properties.length > 0)) return asset
+    return { ...record, asset_properties: extra } as T
+  })
 }
 
 export function inventoryPageHasMore(data: {
@@ -240,7 +273,7 @@ export async function fetchSteamInventoryPage<TAsset, TDesc>(
 }> {
   const data = await fetchInventoryJson(steamId, startAssetId)
   return {
-    assets: (data.assets || []) as TAsset[],
+    assets: attachAssetProperties(data.assets || [], data.asset_properties) as TAsset[],
     descriptions: (data.descriptions || []) as TDesc[],
     total: data.total_inventory_count || 0,
     more: inventoryPageHasMore(data),
