@@ -3,8 +3,8 @@
  * Rebuild inspect links from inventory snapshots already stored on this machine.
  * Makes no Steam request.
  *
- *   node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs scripts/backfill-inspect-links.mjs --dry-run
- *   node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs scripts/backfill-inspect-links.mjs
+ *   pnpm inspect:backfill:dry
+ *   pnpm inspect:backfill
  */
 import { loadEnvFiles, patchListingInspectFields, readStoredListings, readStoredSnapshots } from "./data-store.mjs"
 

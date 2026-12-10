@@ -4,8 +4,8 @@
  * Still stops when Steam's Retry-After cooldown is active, and the fetch
  * itself goes through the shared rate-limit queue.
  *
- *   node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs scripts/force-live-refresh.mjs
- *   node --experimental-strip-types --import ./scripts/register-ts-hooks.mjs scripts/force-live-refresh.mjs <steamId64>
+ *   pnpm inspect:refresh
+ *   pnpm inspect:refresh <steamId64>
  */
 import { loadEnvFiles, readStoredListings, readStoredSnapshots, writeStoredSnapshot } from "./data-store.mjs"
 

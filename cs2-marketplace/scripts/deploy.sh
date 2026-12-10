@@ -30,7 +30,13 @@ pnpm() {
 
 echo "pnpm $(pnpm --version) (npx pnpm@9.15.9)"
 
-pnpm install
+# tsx is a devDependency. Node 20 has no --experimental-strip-types, so the inspect scripts run through tsx.
+# NODE_ENV=production makes pnpm skip devDependencies, so clear it for this install.
+env -u NODE_ENV pnpm install
+if [[ ! -f node_modules/tsx/package.json ]]; then
+  echo "tsx was not installed. pnpm inspect:backfill and pnpm inspect:refresh need it."
+  exit 1
+fi
 
 echo "→ production preflight"
 NODE_ENV=production node scripts/check-production.mjs
