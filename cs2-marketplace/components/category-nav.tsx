@@ -17,6 +17,7 @@ import {
   type WeaponCatalogEntry,
 } from "@/lib/weapon-catalog"
 import { skinMarketNames } from "@/lib/skin-order"
+import { getMarketFloorPriceTry } from "@/lib/cs2-api"
 import { getActiveListings, subscribeListings, syncListings } from "@/lib/listings"
 import type { Listing } from "@/lib/listing-types"
 import { cn } from "@/lib/utils"
@@ -74,6 +75,32 @@ function listedFromPrice(weapon: string, skin: { pattern: string; phase?: string
     .map((name) => floors.get(finishKey(name)))
     .filter((price): price is number => price != null)
   return matches.length > 0 ? Math.min(...matches) : null
+}
+
+type MenuCatalogItem = {
+  group: string
+  name: string
+  image: string
+  color: string
+  market: string
+}
+
+const MENU_TYPE: Partial<Record<CategoryKey, string>> = {
+  agent: "Agent",
+  sticker: "Sticker",
+  music: "Music Kit",
+}
+
+let menuCatalogPromise: Promise<Partial<Record<CategoryKey, MenuCatalogItem[]>>> | null = null
+
+function loadMenuCatalog(): Promise<Partial<Record<CategoryKey, MenuCatalogItem[]>>> {
+  if (!menuCatalogPromise) {
+    menuCatalogPromise = fetch("/menu-catalog.json").then((res) => {
+      if (!res.ok) throw new Error("menu catalog")
+      return res.json() as Promise<Partial<Record<CategoryKey, MenuCatalogItem[]>>>
+    })
+  }
+  return menuCatalogPromise
 }
 
 function typeChipClass(selected: boolean): string {
@@ -163,6 +190,10 @@ export function CategoryNav({
             onChange({ category: openKey, weapon: weaponName, query: name })
             setOpenKey(null)
           }}
+          onBrowseAll={() => {
+            onChange({ category: openKey, weapon: null, query: "" })
+            setOpenKey(null)
+          }}
         />
       )}
     </div>
@@ -176,6 +207,7 @@ function WeaponPanel({
   onAll,
   onWeapon,
   onSkin,
+  onBrowseAll,
 }: {
   categoryKey: CategoryKey
   label: string
@@ -183,6 +215,7 @@ function WeaponPanel({
   onAll: () => void
   onWeapon: (weapon: string) => void
   onSkin: (weapon: string, skin: string) => void
+  onBrowseAll: () => void
 }) {
   const { t } = useI18n()
   useCurrency()
@@ -193,16 +226,49 @@ function WeaponPanel({
   const [canNext, setCanNext] = useState(false)
   const [catalog, setCatalog] = useState<Record<string, WeaponCatalogEntry> | null>(null)
   const [listings, setListings] = useState<Listing[]>(() => getActiveListings())
+  const [menuItems, setMenuItems] = useState<MenuCatalogItem[] | null>(null)
+  const [menuGroup, setMenuGroup] = useState<string | null>(null)
+  const specialType = MENU_TYPE[categoryKey] ?? null
 
   useEffect(() => {
     void syncListings()
     return subscribeListings(() => setListings([...getActiveListings()]))
   }, [])
 
+  useEffect(() => {
+    setMenuGroup(null)
+    if (!specialType) return
+    setMenuItems(null)
+    let live = true
+    loadMenuCatalog()
+      .then((data) => {
+        if (live) setMenuItems(data[categoryKey] ?? [])
+      })
+      .catch(() => {
+        if (live) setMenuItems([])
+      })
+    return () => {
+      live = false
+    }
+  }, [categoryKey, specialType])
+
   const weapons = useMemo(
     () => [...WEAPONS_BY_CATEGORY[categoryKey]].sort((a, b) => a.localeCompare(b, "en")),
     [categoryKey],
   )
+  const groups = useMemo(() => {
+    if (!menuItems) return []
+    const seen = new Set<string>()
+    const names: string[] = []
+    for (const item of menuItems) {
+      if (!item.group || seen.has(item.group)) continue
+      seen.add(item.group)
+      names.push(item.group)
+    }
+    return names
+  }, [menuItems])
+  const chips = specialType ? (groups.length > 1 ? groups : []) : weapons
+  const narrowed = specialType ? menuGroup : selectedWeapon
   const weaponEntry = selectedWeapon ? catalog?.[selectedWeapon] : undefined
 
   useEffect(() => {
@@ -220,6 +286,21 @@ function WeaponPanel({
   const listingFloors = useMemo(() => cheapestListingByFinish(listings), [listings])
 
   const rows = useMemo(() => {
+    if (specialType) {
+      const source = (menuItems ?? []).filter((item) => !menuGroup || item.group === menuGroup)
+      const list = source.map((item) => ({
+        weapon: item.group,
+        skin: { pattern: item.name, image: item.image, color: item.color },
+        price: priceRevision >= 0 ? getMarketFloorPriceTry(item.market) : null,
+        listedFrom: listingFloors.get(finishKey(item.market)) ?? null,
+      }))
+      list.sort(
+        (a, b) =>
+          compareSkinPrice(a.price, b.price) ||
+          a.skin.pattern.localeCompare(b.skin.pattern),
+      )
+      return list
+    }
     const names = selectedWeapon ? [selectedWeapon] : weapons
     const list = names.flatMap((weapon) => {
       const entry = catalog?.[weapon]
@@ -239,12 +320,12 @@ function WeaponPanel({
         skinLabel(a.skin).localeCompare(skinLabel(b.skin)),
     )
     return list
-  }, [catalog, listingFloors, priceRevision, selectedWeapon, weapons])
+  }, [catalog, listingFloors, menuGroup, menuItems, priceRevision, selectedWeapon, specialType, weapons])
 
   const silhouette =
     (selectedWeapon && (weaponEntry?.base || weaponEntry?.skins[0]?.image || WEAPON_COVERS[selectedWeapon]?.image)) ||
     CATEGORY_ICON[categoryKey]
-  const viewTitle = selectedWeapon ? shortWeaponName(selectedWeapon) : label
+  const viewTitle = !specialType && narrowed ? shortWeaponName(narrowed) : label
 
   useEffect(() => {
     const row = typesRef.current
@@ -271,7 +352,7 @@ function WeaponPanel({
       el.removeEventListener("scroll", update)
       observer.disconnect()
     }
-  }, [categoryKey, selectedWeapon, rows.length])
+  }, [categoryKey, menuGroup, narrowed, rows.length])
 
   const scrollBy = (direction: number) => {
     scrollerRef.current?.scrollBy({ left: direction * 340, behavior: "smooth" })
@@ -282,7 +363,22 @@ function WeaponPanel({
       data-weapon-panel
       className="absolute left-0 right-0 top-full z-40 border-b border-border bg-[#0c1018] shadow-[0_18px_40px_rgba(0,0,0,0.45)]"
     >
-      {weapons.length > 0 && (
+      {specialType && menuItems == null ? (
+        <div className="min-h-[246px]" aria-hidden />
+      ) : specialType && menuItems?.length === 0 ? (
+        <div className="flex min-h-[180px] flex-col items-start justify-center gap-3 px-6 py-8 md:px-[4%]">
+          <p className="text-sm text-white/70">{t("nav.noItems")}</p>
+          <button
+            type="button"
+            onClick={onBrowseAll}
+            className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-5 text-sm font-bold text-[#0B0D14]"
+          >
+            {t("nav.browseAll")}
+          </button>
+        </div>
+      ) : (
+      <>
+      {chips.length > 0 && (
         <div
           ref={typesRef}
           data-weapon-types
@@ -290,19 +386,25 @@ function WeaponPanel({
         >
           <button
             type="button"
-            data-type-selected={selectedWeapon == null ? "true" : undefined}
-            onClick={onAll}
-            className={typeChipClass(selectedWeapon == null)}
+            data-type-selected={narrowed == null ? "true" : undefined}
+            onClick={() => {
+              if (specialType) setMenuGroup(null)
+              onAll()
+            }}
+            className={typeChipClass(narrowed == null)}
           >
             {t("nav.all")}
           </button>
-          {weapons.map((name) => (
+          {chips.map((name) => (
             <button
               key={name}
               type="button"
-              data-type-selected={selectedWeapon === name ? "true" : undefined}
-              onClick={() => onWeapon(name)}
-              className={typeChipClass(selectedWeapon === name)}
+              data-type-selected={narrowed === name ? "true" : undefined}
+              onClick={() => {
+                if (specialType) setMenuGroup(name)
+                else onWeapon(name)
+              }}
+              className={typeChipClass(narrowed === name)}
             >
               {shortWeaponName(name)}
             </button>
@@ -317,7 +419,10 @@ function WeaponPanel({
           <button
             type="button"
             data-view-all
-            onClick={selectedWeapon ? () => onWeapon(selectedWeapon) : onAll}
+            onClick={() => {
+              if (specialType || !selectedWeapon) onAll()
+              else onWeapon(selectedWeapon)
+            }}
             className="relative h-[214px] w-[156px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
           >
             <span className="absolute left-3 top-3 z-10">
@@ -340,7 +445,7 @@ function WeaponPanel({
                 type="button"
                 data-finish-card
                 title={`${weapon} | ${name}`}
-                onClick={() => onSkin(weapon, name)}
+                onClick={() => onSkin(specialType ?? weapon, name)}
                 className="group relative h-[196px] w-[176px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -355,7 +460,7 @@ function WeaponPanel({
                   className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-8"
                   style={{ background: `linear-gradient(to top, ${skin.color}99 0%, ${skin.color}22 42%, transparent 100%)` }}
                 >
-                  {!selectedWeapon && (
+                  {chips.length > 0 && !narrowed && (
                     <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-white/60">
                       {shortWeaponName(weapon)}
                     </span>
@@ -402,6 +507,8 @@ function WeaponPanel({
           </>
         )}
       </div>
+      </>
+      )}
     </div>
   )
 }
