@@ -181,12 +181,15 @@ export function HomeScreen({
                   onClick={() => go(index)}
                   className="inline-flex h-11 w-7 items-center justify-center"
                 >
-                  <span className={cn("relative h-1.5 overflow-hidden rounded-full bg-[#2E3552]", index === slide ? "w-6" : "w-4")}>
-                    {index === slide && (
+                  <span
+                    className={cn("relative h-1.5 overflow-hidden rounded-full", index === slide ? "w-6" : "w-4 bg-[#2E3552]")}
+                    style={index === slide ? { background: reduced ? "var(--accent)" : "color-mix(in srgb, var(--accent) 40%, transparent)" } : undefined}
+                  >
+                    {index === slide && !reduced && (
                       <span
                         key={`${token}-${slide}`}
-                        className={cn("absolute inset-y-0 left-0 bg-brand", !reduced && "hero-bar")}
-                        style={reduced ? { width: "100%" } : { animationDuration: `${SLIDE_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+                        className="hero-bar absolute inset-y-0 left-0"
+                        style={{ background: "var(--accent)", animationDuration: `${SLIDE_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
                         onAnimationEnd={() => {
                           if (reduced || hovering || focused) return
                           go(indexRef.current + 1)
@@ -404,9 +407,9 @@ function star(cx: number, cy: number, r: number) {
 type ArtCard = { name: string; image: string; price: number | null }
 
 const FRAME = {
-  milspec: { left: "5%", top: "18%", width: "28%", height: "34%", rotate: -10, fill: "#14182A", stroke: "#4C6FFF", gem: "#3D6BFF", dash: "#2E3552", delay: "0s" },
-  classified: { left: "66%", top: "8%", width: "27%", height: "32%", rotate: 8, fill: "#1A1428", stroke: "#D946EF", gem: "#E879F9", dash: "#2E3552", delay: "1.4s" },
-  gold: { left: "58%", top: "52%", width: "29%", height: "34%", rotate: 5, fill: "#17140E", stroke: "#E2B15A", gem: "#F0C14A", dash: "#3A3424", delay: "2.6s" },
+  milspec: { left: "5%", top: "18%", width: "28%", height: "34%", fill: "#14182A", stroke: "#4C6FFF", gem: "#3D6BFF", delay: "0s" },
+  classified: { left: "66%", top: "8%", width: "27%", height: "32%", fill: "#1A1428", stroke: "#D946EF", gem: "#E879F9", delay: "1.4s" },
+  gold: { left: "58%", top: "52%", width: "29%", height: "34%", fill: "#17140E", stroke: "#E2B15A", gem: "#F0C14A", delay: "2.6s" },
 } as const
 
 function HeroArt({
@@ -498,40 +501,31 @@ function ArtFrame({
   reduced: boolean
 }) {
   return (
-    <div
-      className="absolute"
-      style={{
-        left: frame.left,
-        top: frame.top,
-        width: frame.width,
-        height: frame.height,
-        transform: `rotate(${frame.rotate}deg)`,
-        transformOrigin: "top left",
-      }}
-    >
+    <div className="absolute" style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}>
       <div
         className={cn("h-full", !reduced && "hero-bob")}
         style={reduced ? undefined : { animation: `hero-bob 7s ease-in-out ${frame.delay} infinite` }}
       >
         <div
-          className="flex h-full flex-col overflow-hidden rounded-[18px] border-[2.5px] p-1.5"
+          className="flex h-full flex-col items-center overflow-hidden rounded-[18px] border-[2.5px] px-2 py-1.5"
           style={{ background: frame.fill, borderColor: frame.stroke }}
         >
-          {skin ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={skin.image} alt="" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 object-contain" />
-              <div className="px-0.5" style={{ transform: `rotate(${-frame.rotate}deg)` }}>
-                <p className="truncate text-[11px] font-semibold leading-[13px] text-[#EEF0F7]">{skin.name}</p>
-                {skin.price != null && <p className="truncate text-[12px] font-bold leading-[14px] text-[#EEF0F7]">{formatPrice(skin.price)}</p>}
-              </div>
-            </>
-          ) : (
-            <svg viewBox="0 0 150 108" className="h-full w-full">
-              <rect x="57" y="28" width="36" height="36" rx="4" fill={frame.gem} transform="rotate(45 75 46)" />
-              <rect x="48" y="80" width="42" height="4" rx="2" fill={frame.dash} />
-            </svg>
-          )}
+          <div className="flex h-14 w-full shrink-0 items-center justify-center">
+            {skin ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={skin.image} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+            ) : (
+              <svg viewBox="0 0 36 36" className="h-8 w-8">
+                <rect x="6" y="6" width="24" height="24" rx="3" fill={frame.gem} transform="rotate(45 18 18)" />
+              </svg>
+            )}
+          </div>
+          <p title={skin?.name ?? ""} className="mt-1 h-4 w-full truncate text-center text-[12px] leading-4 text-[#EEF0F7]">
+            {skin?.name ?? ""}
+          </p>
+          <p className="mt-0.5 h-4 w-full truncate text-center text-[13px] font-bold leading-4 text-[#EEF0F7]">
+            {skin?.price != null ? formatPrice(skin.price) : ""}
+          </p>
         </div>
       </div>
     </div>
