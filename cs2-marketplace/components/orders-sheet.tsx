@@ -9,7 +9,7 @@ import { OrdersPanel } from "@/components/orders-panel"
 import { PackageCheck } from "lucide-react"
 import { useI18n } from "@/lib/i18n"
 
-export function OrdersSheet({ trigger }: { trigger?: React.ReactNode }) {
+export function OrdersSheet({ trigger, initialTab = "purchases" }: { trigger?: React.ReactNode; initialTab?: "purchases" | "sales" }) {
   const { t } = useI18n()
 
   return (
@@ -25,7 +25,7 @@ export function OrdersSheet({ trigger }: { trigger?: React.ReactNode }) {
         </SheetHeader>
 
         <ScrollArea className="flex-1">
-          <OrdersPanel />
+          <OrdersPanel initialTab={initialTab} />
         </ScrollArea>
       </SheetContent>
     </Sheet>

@@ -40,9 +40,9 @@ export function FloatWearMarker({
   return (
     <div className={cn("w-full", className)}>
       {showValue && (
-        <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
+        <div className="mb-1 flex justify-between text-[13px] text-[#B4BAD0]">
           <span>{valueLabel}</span>
-          <strong className="text-foreground">{safeFloat.toFixed(4)}</strong>
+          <span>{safeFloat.toFixed(4)}</span>
         </div>
       )}
       <div className="relative h-1.5 rounded-full" style={{ background: WEAR_GRADIENT }}>
@@ -85,7 +85,7 @@ export function FloatRangeFilter({
 
   return (
     <div className="space-y-2">
-      <label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+      <label className="text-xs font-semibold text-[#EEF0F7]">
         {wearLabel}
       </label>
 
@@ -124,7 +124,7 @@ export function FloatRangeFilter({
         </SliderPrimitive.Root>
       </div>
 
-      <div className="flex flex-wrap gap-1">
+      <div className="grid grid-cols-5 gap-1">
         {WEAR_BANDS.map((band) => {
           const active = activeWear === band.key
           return (
@@ -136,10 +136,10 @@ export function FloatRangeFilter({
                 else setRange(band.min, band.key === "BS" ? FLOAT_MAX : band.max)
               }}
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[10px] font-bold transition-colors",
+                "whitespace-nowrap rounded-full border px-0 py-1 text-center text-[13px] font-bold transition-colors",
                 active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-input text-muted-foreground hover:border-primary/50 hover:text-foreground",
+                  ? "border-brand bg-brand/15 text-brand"
+                  : "border-border bg-input text-[#B4BAD0] hover:border-brand/50",
               )}
             >
               {band.key}
@@ -173,7 +173,7 @@ function InputBox({
 }) {
   return (
     <div className="flex-1">
-      <span className="mb-0.5 block text-[9px] text-muted-foreground">{label}</span>
+      <span className="mb-0.5 block text-[13px] text-[#B4BAD0]">{label}</span>
       <input
         type="number"
         min={0}

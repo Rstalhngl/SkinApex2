@@ -3,6 +3,7 @@ import {
   itemHasFloat, parseAssetWear, resolveItemPhase,
 } from "@/lib/item-wear"
 import { resolveItemType } from "@/lib/skins"
+import { resolveInspectLink } from "@/lib/inspect-link"
 import { NextRequest, NextResponse } from "next/server"
 import {
   fetchSteamInventoryPage,
@@ -13,17 +14,18 @@ import {
   saveInventorySnapshot,
   type InventorySnapshot,
 } from "@/lib/inventory-snapshot-store"
-import { cacheUserAssetIds } from "@/lib/steam-inventory"
+import { snapshotHasInspectPayload } from "@/lib/inspect-backfill"
+import { cacheUserAssetIds, rememberInspectLinks } from "@/lib/steam-inventory"
 import { cancelActiveListingsForSeller } from "@/lib/listings-store"
 import { publishListingsChanged } from "@/lib/ws-publish"
 import { isSession, requireSession } from "@/lib/api-auth"
 
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
-const INV_RESPONSE_CACHE_MS = 900_000
+const INV_RESPONSE_CACHE_MS = 5 * 60_000
 const INV_STALE_MAX_MS = 45 * 60_000
 const INV_SNAPSHOT_STALE_MAX_MS = 24 * 60 * 60_000
-const INV_LOAD_TIMEOUT_MS = 48_000
-const MIN_STEAM_FETCH_GAP_MS = Number(process.env.STEAM_INVENTORY_USER_GAP_MS) || 120_000
+const INV_LOAD_TIMEOUT_MS = 12_000
+const MIN_STEAM_FETCH_GAP_MS = Number(process.env.STEAM_INVENTORY_USER_GAP_MS) || 0
 
 type InvCacheEntry = { items: InventoryItem[]; total: number; at: number }
 const invResponseCache = new Map<string, InvCacheEntry>()
@@ -103,12 +105,19 @@ async function loadInventoryFromSteam(steamId: string): Promise<{ items: Invento
     }
   }
 
-  const items = parseInventory(allAssets, allDescriptions)
+  const items = parseInventory(allAssets, allDescriptions, steamId)
   cacheUserAssetIds(steamId, items.map((item) => item.assetId))
+  const inspectLinks = new Map<string, string>()
+  for (const item of items) {
+    if (item.inspectLink) inspectLinks.set(item.assetId, item.inspectLink)
+  }
+  rememberInspectLinks(steamId, inspectLinks)
   const at = Date.now()
   invResponseCache.set(steamId, { items, total, at })
   lastSteamFetchAt.set(steamId, at)
-  await saveInventorySnapshot(steamId, { items, total, fetchedAt: at })
+  void saveInventorySnapshot(steamId, { items, total, fetchedAt: at }).catch((err) => {
+    console.error("Inventory snapshot save failed:", err)
+  })
   return { items, total }
 }
 
@@ -118,7 +127,7 @@ interface SteamAsset {
   instanceid: string
   assetid: string
   amount: string
-  asset_properties?: { propertyid: number; int_value?: string; float_value?: string }[]
+  asset_properties?: { propertyid: number; int_value?: string; float_value?: string; string_value?: string }[]
 }
 
 interface SteamDescription {
@@ -131,6 +140,8 @@ interface SteamDescription {
   icon_url: string
   type: string
   tags: { category: string; internal_name: string; localized_tag_name: string }[]
+  actions?: { name?: string; link?: string }[] | null
+  market_actions?: { name?: string; link?: string }[] | null
 }
 
 
@@ -160,7 +171,7 @@ const RARITY_ORDER = [
   "Distinguished", "Industrial Grade", "High Grade", "Consumer Grade", "Base Grade",
 ]
 
-function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[]): InventoryItem[] {
+function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[], steamId: string): InventoryItem[] {
   const descMap = new Map<string, SteamDescription>()
   for (const d of descriptions) {
     descMap.set(`${d.classid}_${d.instanceid}`, d)
@@ -204,6 +215,10 @@ function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[]):
       float: hasFloat ? wear.float : undefined,
       patternSeed: hasFloat ? wear.patternSeed : undefined,
       phase: hasFloat ? phase : undefined,
+      inspectLink: resolveInspectLink(desc, steamId, asset.assetid, asset.asset_properties),
+      assetProperties: asset.asset_properties?.length ? asset.asset_properties : undefined,
+      inspectActions: desc.actions?.length ? desc.actions : undefined,
+      marketActions: desc.market_actions?.length ? desc.market_actions : undefined,
     })
   }
 
@@ -226,8 +241,9 @@ export async function GET(request: NextRequest) {
   }
 
   const forceRefresh = request.nextUrl.searchParams.get("refresh") === "1"
+  const forceLive = request.nextUrl.searchParams.get("forceLive") === "1"
 
-  if (forceRefresh) {
+  if (forceRefresh && !forceLive) {
     const now = Date.now()
     let burst = refreshBurstByUser.get(steamId)
     if (!burst || now > burst.resetAt) {
@@ -249,28 +265,47 @@ export async function GET(request: NextRequest) {
 
   let cached = invResponseCache.get(steamId)
   if (!cached) {
-    const snap = await getInventorySnapshot(steamId)
-    if (snap) cached = hydrateMemoryFromSnapshot(steamId, snap)
+    try {
+      const snap = await getInventorySnapshot(steamId)
+      if (snap) cached = hydrateMemoryFromSnapshot(steamId, snap)
+    } catch (err) {
+      console.error("Inventory snapshot read failed:", err)
+    }
   }
 
-  if (!forceRefresh && cached && Date.now() - cached.at < INV_RESPONSE_CACHE_MS) {
-    return NextResponse.json({ items: cached.items, total: cached.total, cached: true })
+  const snapshotMissingProperties = cached ? !snapshotHasInspectPayload(cached.items) : false
+  if (!forceLive && !forceRefresh && cached && Date.now() - cached.at < INV_RESPONSE_CACHE_MS) {
+    return NextResponse.json({ items: cached.items, total: cached.total, cached: true, snapshotMissingProperties })
   }
 
   const rateLimitMs = getSteamInventoryRateLimitRemainingMs()
   if (rateLimitMs > 0) {
+    const retryAfterSeconds = Math.ceil(rateLimitMs / 1000)
+    if (forceLive) {
+      return NextResponse.json(
+        {
+          error: "steam_429",
+          items: [],
+          retryAfterSeconds,
+          snapshotMissingProperties,
+        },
+        { status: 429 },
+      )
+    }
     const staleRes = await returnStaleIfAny(steamId, "steam_429")
     if (staleRes) return staleRes
     return NextResponse.json({
       error: "steam_429",
       items: [],
-      retryAfterSeconds: Math.ceil(rateLimitMs / 1000),
+      retryAfterSeconds,
     })
   }
 
-  const lastFetch = lastSteamFetchAt.get(steamId) ?? cached?.at ?? 0
+  const lastFetch = forceLive || snapshotMissingProperties
+    ? 0
+    : (lastSteamFetchAt.get(steamId) ?? cached?.at ?? 0)
   const userGapRemaining = lastFetch + MIN_STEAM_FETCH_GAP_MS - Date.now()
-  if (userGapRemaining > 0) {
+  if (!forceLive && userGapRemaining > 0) {
     if (cached) {
       return NextResponse.json({
         items: cached.items,
@@ -305,6 +340,20 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "private", items: [], listingsClosed })
     }
     if (msg.startsWith("steam_")) {
+      if (forceLive) {
+        const retryAfterSeconds = msg === "steam_429"
+          ? Math.ceil(getSteamInventoryRateLimitRemainingMs() / 1000) || undefined
+          : undefined
+        return NextResponse.json(
+          {
+            error: msg,
+            items: [],
+            ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
+            snapshotMissingProperties: cached ? !snapshotHasInspectPayload(cached.items) : false,
+          },
+          { status: msg === "steam_429" ? 429 : 503 },
+        )
+      }
       const staleRes = await returnStaleIfAny(steamId, msg)
       if (staleRes) return staleRes
       const retryAfterSeconds =
@@ -317,7 +366,12 @@ export async function GET(request: NextRequest) {
         ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       })
     }
-    if (msg.includes("TimeoutError") || msg.includes("aborted")) {
+    if (
+      msg === "timeout" ||
+      msg.includes("TimeoutError") ||
+      msg.includes("aborted") ||
+      msg.includes("ETIMEDOUT")
+    ) {
       const staleRes = await returnStaleIfAny(steamId, "timeout")
       if (staleRes) return staleRes
       return NextResponse.json({ error: "timeout", items: [] })

@@ -10,13 +10,14 @@ import {
   writeListingsStore,
 } from "@/lib/listings-store"
 import { requireCompleteProfile } from "@/lib/profile-gate"
-import { verifyAssetOwnership } from "@/lib/steam-inventory"
+import { verifyListingOwnership } from "@/lib/steam-inventory"
 import { isListingBanned } from "@/lib/moderation-store"
 import { publishListingCreated, publishListingsChanged } from "@/lib/ws-publish"
 import { isTradeBotEnabled, getSteamBotTradeUrl } from "@/lib/trade-bot-config"
+import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
 import { addUserNotification } from "@/lib/notifications-store"
 
-const COMMISSION = 0.07
+const COMMISSION = PLATFORM_COMMISSION
 
 export async function GET() {
   try {
@@ -64,10 +65,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "listing_banned" }, { status: 403 })
     }
 
-    const ownership = await verifyAssetOwnership(session.steamId, item.assetId, {
-      skipCache: true,
-    })
+    const ownership = await verifyListingOwnership(session.steamId, item.assetId)
     if (!ownership.ok) {
+      if (ownership.error === "steam_429") {
+        return NextResponse.json(
+          { error: "steam_rate_limited", retryAfterSeconds: ownership.retryAfterSeconds ?? 60 },
+          { status: 429 },
+        )
+      }
       const error =
         ownership.error === "private" ? "inventory_private"
           : ownership.error === "steam_unavailable" ? "steam_unavailable"
@@ -83,7 +88,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "already_listed" }, { status: 400 })
     }
 
-    const net = Math.round(priceTry * (1 - COMMISSION))
+    const net = netAfterCommission(priceTry, COMMISSION)
     const resolvedType = resolveItemType(item.type ?? "", item.name, item.marketHashName)
     const hasFloat = item.hasFloat ?? itemHasFloat(resolvedType, item.name, item.marketHashName)
     const botMode = isTradeBotEnabled()
@@ -105,6 +110,7 @@ export async function POST(req: Request) {
       float: hasFloat && item.float != null ? item.float : undefined,
       patternSeed: hasFloat && item.patternSeed != null ? item.patternSeed : undefined,
       phase: hasFloat ? item.phase : undefined,
+      inspectLink: ownership.inspectLink,
       priceTry,
       commissionRate: COMMISSION,
       netToSeller: net,
@@ -171,8 +177,8 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 })
     }
 
-    const net = Math.round(priceTry * (1 - COMMISSION))
-    store.listings[idx] = { ...listing, priceTry, netToSeller: net }
+    const net = netAfterCommission(priceTry, COMMISSION)
+    store.listings[idx] = { ...listing, priceTry, netToSeller: net, commissionRate: COMMISSION }
     await writeListingsStore(store)
 
     publishListingsChanged()

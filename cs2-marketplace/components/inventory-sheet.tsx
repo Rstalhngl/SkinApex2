@@ -34,39 +34,29 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
+import { useCurrency } from "@/lib/currency"
+import { formatTryAmount } from "@/lib/display-fx"
+import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
 import { formatPrice } from "@/lib/skins"
 import { createListingWithError } from "@/lib/listings"
-import { listingErrorMessage } from "@/lib/listing-errors"
+import { listingErrorMessage, nextListingPriceDraft } from "@/lib/listing-errors"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
+import { fetchOwnInventory } from "@/lib/inventory-client"
 import type { InventoryItem } from "@/lib/inventory-types"
 
-type ApiResponse =
-  | {
-      items: InventoryItem[]
-      total: number
-      error?: undefined
-      listingsClosed?: number
-      stale?: boolean
-      cached?: boolean
-    }
-  | { items: []; error: string; listingsClosed?: number; stale?: boolean; cached?: boolean }
-
-const COMMISSION = 0.07
+const COMMISSION = PLATFORM_COMMISSION
 const STEAM_IMG_BASE = "https://community.akamai.steamstatic.com/economy/image/"
 const INV_PAGE_SIZE = 48
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
 function formatTry(value: number): string {
-  return new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency: "TRY",
-    maximumFractionDigits: 0,
-  }).format(value)
+  return formatTryAmount(value, "TRY")
 }
 
 
@@ -98,23 +88,22 @@ function ListingDialog({
   onConfirm,
 }: ListingDialogProps) {
   const { t } = useI18n()
+  useCurrency()
   const [price, setPrice] = useState<string>("")
   const [saving, setSaving] = useState(false)
+  const priceAsset = useRef<string | null>(null)
 
-  // Sync price input when dialog opens/closes or refPrice changes
   useEffect(() => {
-    if (open) {
-      setPrice(refPrice != null ? String(Math.round(refPrice)) : "")
-    } else {
-      setPrice("")
-    }
-  }, [open, refPrice])
+    const next = nextListingPriceDraft(open ? item?.assetId ?? null : null, priceAsset.current, refPrice)
+    priceAsset.current = next.assetId
+    if (next.price != null) setPrice(next.price)
+  }, [open, item, refPrice])
 
   if (!open || !item) return null
 
   const priceNum = parseFloat(price) || 0
-  const commission = Math.round(priceNum * COMMISSION)
-  const netToSeller = Math.round(priceNum * (1 - COMMISSION))
+  const netToSeller = netAfterCommission(priceNum, COMMISSION)
+  const commission = Math.round((priceNum - netToSeller) * 100) / 100
   const isValid = priceNum > 0
 
   const handleConfirm = async () => {
@@ -134,9 +123,7 @@ function ListingDialog({
       onOpenChange={(isOpen) => { if (!isOpen) onClose() }}
     >
       <DialogContent
-        className="border-border bg-card sm:max-w-sm"
-        onPointerDownOutside={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
+        className="w-full min-w-0 overflow-hidden border-border bg-card sm:max-w-md [&>*]:min-w-0"
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
@@ -149,7 +136,7 @@ function ListingDialog({
         </DialogHeader>
 
         {/* Item preview */}
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-input p-3">
+        <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-lg border border-border bg-input p-3">
           <div className="relative flex h-14 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md bg-card">
             <div
               className="absolute inset-y-0 left-0 w-1 rounded-l-md"
@@ -168,7 +155,7 @@ function ListingDialog({
             <p className="text-[10px] font-bold uppercase text-muted-foreground">
               {item.type ?? ""}
             </p>
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p className="line-clamp-2 break-words text-sm font-semibold leading-snug text-foreground">
               {(item.name ?? "").replace("StatTrak™ ", "").replace("Souvenir ", "")}
             </p>
             {item.rarity && (
@@ -184,7 +171,7 @@ function ListingDialog({
 
         {/* Price input */}
         <div className="space-y-1.5">
-          <Label className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <Label className="text-[10px] font-semibold text-muted-foreground">
             {t("sell.price")}
           </Label>
           <div className="relative">
@@ -193,7 +180,8 @@ function ListingDialog({
             </span>
             <Input
               type="number"
-              min={1}
+              min={0.01}
+              step={0.01}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleConfirm()}
@@ -212,17 +200,17 @@ function ListingDialog({
         {/* Commission breakdown — only visible when price is entered */}
         {isValid && (
           <div className="space-y-1.5 rounded-lg border border-border bg-input p-3 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">{t("sell.breakdownPrice")}</span>
-              <span className="font-semibold text-foreground">{formatTry(priceNum)}</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">{t("sell.breakdownPrice")}</span>
+              <span className="shrink-0 font-semibold text-foreground">{formatTry(priceNum)}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">{t("sell.commissionLabel")}</span>
-              <span className="font-semibold text-destructive">− {formatTry(commission)}</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">{t("sell.commissionLabel")}</span>
+              <span className="shrink-0 font-semibold text-destructive">− {formatTry(commission)}</span>
             </div>
-            <div className="flex items-center justify-between border-t border-border pt-1.5">
-              <span className="font-bold text-foreground">{t("sell.netProceeds")}</span>
-              <span className="text-base font-bold text-success">{formatTry(netToSeller)}</span>
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-1.5">
+              <span className="min-w-0 font-bold text-foreground">{t("sell.netProceeds")}</span>
+              <span className="shrink-0 text-base font-bold text-success">{formatTry(netToSeller)}</span>
             </div>
           </div>
         )}
@@ -234,7 +222,7 @@ function ListingDialog({
           <Button
             disabled={!isValid || saving}
             onClick={() => { void handleConfirm() }}
-            className="bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+            className="bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
           >
             <Tag className="mr-2 h-4 w-4" />
             {t("sell.list")}
@@ -367,6 +355,7 @@ interface InventorySheetProps {
 
 export function InventorySheet({ trigger }: InventorySheetProps) {
   const { t } = useI18n()
+  useCurrency()
   const { steamProfile, items: marketItems, openProfileCompletion } = useMarket()
 
   const priceByHash = useMemo(() => {
@@ -405,68 +394,33 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
 
     setLoading(true)
     setFetchError(null)
+    const watchdog = setTimeout(() => {
+      setLoading(false)
+      setFetchError("timeout")
+    }, 18_000)
 
     try {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 55_000)
-      const qs = new URLSearchParams({ steamId })
-      if (forceRefresh) qs.set("refresh", "1")
-      const res = await fetch(`/api/inventory?${qs.toString()}`, {
-        signal: controller.signal,
-        credentials: "same-origin",
-      })
-      clearTimeout(timer)
-      if (res.status === 401) {
-        setFetchError("unauthorized")
-        setInventoryItems([])
-        setTotal(0)
-        return
-      }
-      if (res.status === 403) {
-        setFetchError("forbidden")
-        setInventoryItems([])
-        setTotal(0)
-        return
-      }
-      if (res.status === 429) {
-        setFetchError("rate_limited")
-        setInventoryItems([])
-        setTotal(0)
-        return
-      }
-      if (!res.ok) throw new Error(`http_${res.status}`)
-
-      const data: ApiResponse = await res.json()
-
-      if ("error" in data && data.error) {
-        setFetchError(
-          data.error === "private" ? "private"
-            : data.error === "timeout" ? "timeout"
-              : data.error === "steam_429" || data.error === "steam_503" || data.error === "steam_unavailable"
-                ? "steam_busy"
-                : "error",
-        )
-        setInventoryItems([])
-        setTotal(0)
-        if (data.listingsClosed && data.listingsClosed > 0) {
+      const data = await fetchOwnInventory(steamId, forceRefresh)
+      clearTimeout(watchdog)
+      if (data.items.length > 0) {
+        setInventoryItems(data.items)
+        setTotal(data.total)
+        setFetchError(null)
+        if (data.listingsClosed > 0) {
           toast.info(t("listings.closedPrivate", { count: data.listingsClosed }))
         }
+      } else if (data.error) {
+        setFetchError(data.error)
+        setInventoryItems([])
+        setTotal(0)
       } else {
-        // Defensively filter out any malformed items
-        const safe = (data.items ?? []).filter(
-          (item): item is InventoryItem =>
-            typeof item === "object" &&
-            item !== null &&
-            typeof item.assetId === "string",
-        )
-        setInventoryItems(safe)
-        setTotal(data.total ?? safe.length)
-        if ("stale" in data && data.stale) {
-          toast.info(t("inventory.steamBusy"))
-        }
+        setInventoryItems(data.items)
+        setTotal(data.total)
+        setFetchError(null)
       }
-    } catch (e) {
-      setFetchError(e instanceof Error && e.name === "AbortError" ? "timeout" : "error")
+    } catch {
+      clearTimeout(watchdog)
+      setFetchError("error")
       setInventoryItems([])
       setTotal(0)
     } finally {
@@ -513,7 +467,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
       return false
     }
     if (!result.listing) {
-      const msg = listingErrorMessage(result.error, t)
+      const msg = listingErrorMessage(result.error, t, { retryAfterSeconds: result.retryAfterSeconds })
       toast.error(msg.title)
       return false
     }
@@ -539,8 +493,11 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
   const shownTradable = tradable.slice(0, visibleTradable)
   const shownLocked = locked.slice(0, visibleLocked)
 
-  const getRefPrice = (item: InventoryItem) =>
-    item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null
+  const getRefPrice = (item: InventoryItem) => {
+    const live = item.marketHashName ? getMarketReferencePriceTry(item.marketHashName) : null
+    if (live != null) return live
+    return item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null
+  }
 
   return (
     <>
@@ -553,7 +510,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
         )}
 
         <SheetContent
-          className="flex h-full w-full flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-2xl"
+          className="flex h-full w-full max-w-[100vw] flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-2xl"
         >
           {/* Header */}
           <SheetHeader className="shrink-0 border-b border-border px-5 py-4 pr-14">
@@ -584,7 +541,7 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
           </SheetHeader>
 
           {/* Body */}
-          <div className="scrollbar-skinapex min-h-0 flex-1 overflow-y-auto overscroll-y-contain pr-0.5">
+          <div className="scrollbar-skinapex min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain pr-0.5">
             {/* Loading spinner */}
             {loading && (
               <div className="flex flex-col items-center justify-center gap-3 py-16">
@@ -652,10 +609,10 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
               <div className="space-y-6 p-4">
                 {tradable.length > 0 && (
                   <section>
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-success">
+                    <p className="mb-3 text-[11px] font-semibold text-success">
                       {t("inventory.tradable")} ({tradable.length})
                     </p>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
+                    <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3">
                       {shownTradable.map((item) => (
                         <InventoryCard
                           key={item.assetId}
@@ -680,10 +637,10 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
 
                 {locked.length > 0 && (
                   <section>
-                    <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                    <p className="mb-3 text-[11px] font-semibold text-muted-foreground">
                       {t("inventory.locked")} ({locked.length})
                     </p>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 opacity-60">
+                    <div className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 opacity-60">
                       {shownLocked.map((item) => (
                         <InventoryCard
                           key={item.assetId}

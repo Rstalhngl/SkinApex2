@@ -20,6 +20,8 @@ export interface Listing {
   float?: number
   patternSeed?: number
   phase?: string
+  /** Steam csgo_econ_action_preview link (steam://run/730/ or steam://rungame/730/), when the listing has one. */
+  inspectLink?: string
   priceTry: number
   commissionRate: number
   netToSeller: number

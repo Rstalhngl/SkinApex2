@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { headerPanelClass } from "@/components/header-panel"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 
@@ -69,21 +70,21 @@ export function DepositDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-border bg-card sm:max-w-sm">
+      <DialogContent className={`${headerPanelClass} gap-4 p-6 sm:max-w-md`}>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-foreground">
-            <Wallet className="h-5 w-5 text-success" />
+          <DialogTitle className="flex items-center gap-2 text-[#EEF0F7]">
+            <Wallet className="h-5 w-5 text-brand" />
             {t("deposit.title")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-[#9AA1B5]">
             {disabled ? t("deposit.disabled") : t("deposit.desc")}
           </DialogDescription>
         </DialogHeader>
 
         {loading ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">...</p>
+          <p className="py-6 text-center text-sm text-[#9AA1B5]">...</p>
         ) : disabled ? (
-          <p className="rounded-lg border border-border bg-input p-4 text-sm text-muted-foreground">
+          <p className="rounded-[14px] border border-[#232839] bg-[#0B0D14] p-4 text-sm text-[#9AA1B5]">
             {t("deposit.unavailableBody")}
           </p>
         ) : (
@@ -93,14 +94,14 @@ export function DepositDialog({
                 <button
                   key={preset}
                   onClick={() => setAmount(String(preset))}
-                  className="rounded-md border border-border bg-input py-2 text-sm font-semibold text-foreground transition-colors hover:border-success hover:text-success"
+                  className="rounded-[10px] border border-[#232839] bg-[#0B0D14] py-2 text-sm font-semibold text-[#EEF0F7] transition-colors hover:border-brand hover:text-brand"
                 >
                   {new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(preset)}
                 </button>
               ))}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="deposit-amount" className="text-xs uppercase text-muted-foreground">
+              <Label htmlFor="deposit-amount" className="text-xs uppercase text-[#9AA1B5]">
                 {t("deposit.custom")}
               </Label>
               <Input
@@ -109,7 +110,7 @@ export function DepositDialog({
                 min={100}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="border-border bg-input text-foreground"
+                className="border-[#232839] bg-[#0B0D14] text-[#EEF0F7] selection:bg-brand selection:text-[#0B0D14] focus-visible:border-brand focus-visible:ring-brand"
               />
             </div>
           </div>
@@ -119,7 +120,7 @@ export function DepositDialog({
           <DialogFooter>
             <Button
               onClick={handleDeposit}
-              className="w-full bg-success font-bold uppercase tracking-wide text-white hover:bg-success/90"
+              className="min-h-11 w-full rounded-[12px] bg-brand font-bold text-[#0B0D14] hover:bg-brand/90 focus-visible:border-brand focus-visible:ring-brand"
             >
               {t("deposit.button")} {amount && Number.parseFloat(amount) > 0 ? new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(Number.parseFloat(amount)) : ""}
             </Button>

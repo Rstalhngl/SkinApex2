@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, formatUSD } from "@/lib/skins"
+import { getMarketReferencePriceTry, getMarketReferencePriceUsd } from "@/lib/cs2-api"
+import { useCurrency } from "@/lib/currency"
 import { useI18n } from "@/lib/i18n"
 
 export function SellDialog({
@@ -26,7 +28,10 @@ export function SellDialog({
 }) {
   const { listForSale, delistSkin, listedSkins } = useMarket()
   const { t } = useI18n()
-  const [price, setPrice] = useState(skin ? String(skin.price) : "")
+  useCurrency()
+  const referenceTry = skin ? getMarketReferencePriceTry(skin.marketHashName) : null
+  const referenceUsd = skin ? getMarketReferencePriceUsd(skin.marketHashName) : undefined
+  const [price, setPrice] = useState(skin ? String(referenceTry ?? skin.price) : "")
 
   const isListed = skin ? listedSkins.includes(skin.id) : false
 
@@ -48,13 +53,13 @@ export function SellDialog({
 
   return (
     <Dialog open={!!skin} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="border-border bg-card sm:max-w-sm" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="w-full min-w-0 overflow-hidden border-border bg-card sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
-            <Tag className="h-5 w-5 text-primary" />
+            <Tag className="h-5 w-5 shrink-0 text-primary" />
             {isListed ? t("sell.delist") : t("sell.title")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             {skin.type} | {skin.title}{skin.hasFloat !== false ? " — " + skin.exterior : ""}
           </DialogDescription>
         </DialogHeader>
@@ -71,7 +76,7 @@ export function SellDialog({
         {!isListed ? (
           <div className="space-y-3 py-1">
             <div className="space-y-1.5">
-              <Label htmlFor="sell-price" className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <Label htmlFor="sell-price" className="text-xs font-semibold text-muted-foreground">
                 {t("sell.price")}
               </Label>
               <Input
@@ -84,8 +89,10 @@ export function SellDialog({
                 className="border-border bg-input text-foreground"
               />
               <p className="text-xs text-muted-foreground">
-                {t("sell.marketRef")} {formatPrice(skin.price)}
-                <span className="ml-1 text-muted-foreground/60">({formatUSD(skin.priceUsd ?? skin.price)})</span>
+                {t("sell.marketRef")} {formatPrice(referenceTry ?? skin.price)}
+                {(referenceUsd ?? skin.priceUsd) != null && (
+                  <span className="ml-1 text-muted-foreground/60">({formatUSD(referenceUsd ?? skin.priceUsd ?? 0)})</span>
+                )}
               </p>
             </div>
           </div>
@@ -100,7 +107,7 @@ export function SellDialog({
             <Button
               onClick={handleDelist}
               variant="destructive"
-              className="w-full font-bold uppercase tracking-wide"
+              className="w-full font-semibold"
             >
               {t("sell.delist")}
             </Button>
@@ -108,7 +115,7 @@ export function SellDialog({
             <Button
               onClick={handleList}
               disabled={!price || parseFloat(price) <= 0}
-              className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+              className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
             >
               {t("sell.list")} {price && parseFloat(price) > 0 ? `— ${formatPrice(parseFloat(price))}` : ""}
             </Button>

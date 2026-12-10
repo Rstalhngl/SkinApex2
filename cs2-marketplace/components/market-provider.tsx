@@ -30,6 +30,8 @@ import {
 import { ProfileCompletionDialog } from "@/components/profile-completion-dialog"
 import { apiFetch } from "@/lib/api-client"
 import { checkoutErrorMessage } from "@/lib/checkout-errors"
+import { useCurrency } from "@/lib/currency"
+import { getDisplayCurrency, setDisplayFx } from "@/lib/display-fx"
 import { useI18n } from "@/lib/i18n"
 import { readBalanceHidden, writeBalanceHidden } from "@/lib/wallet-visibility"
 import {
@@ -50,6 +52,8 @@ export interface SteamProfile {
 interface MarketContextValue {
   items: Skin[]
   isLoadingItems: boolean
+  /** Bumps when Skinport prices or the dollar rate arrive, so cards recompute. */
+  priceRevision: number
   cart: Skin[]
   wishlist: string[]
   wallet: number
@@ -85,11 +89,13 @@ const MarketContext = createContext<MarketContextValue | null>(null)
 
 export function MarketProvider({ children }: { children: React.ReactNode }) {
   const { t } = useI18n()
+  useCurrency()
   const router = useRouter()
   const searchParams = useSearchParams()
 
   const [items, setItems] = useState<Skin[]>(demoSkins)
   const [isLoadingItems, setIsLoadingItems] = useState(true)
+  const [priceRevision, setPriceRevision] = useState(0)
   const [cart, setCart] = useState<Skin[]>([])
   const cartRef = useRef<Skin[]>([])
   const cartPersistSeqRef = useRef(0)
@@ -208,6 +214,8 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch("/api/exchange-rate")
         const data = await res.json()
         if (data?.rate) setUsdToTry(data.rate)
+        if (data?.rates) setDisplayFx(getDisplayCurrency(), data.rates)
+        if (data?.rate || data?.rates) setPriceRevision((n) => n + 1)
       } catch {}
     }
     fetchRate()
@@ -226,7 +234,11 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     }
     fetch("/api/market-volume")
       .then((r) => r.json())
-      .then((d) => { if (d?.volume) setVolumeMap(d.volume); if (d?.prices) setPriceMap(d.prices) })
+      .then((d) => {
+        if (d?.volume) setVolumeMap(d.volume)
+        if (d?.prices) setPriceMap(d.prices)
+        if (d?.prices) setPriceRevision((n) => n + 1)
+      })
       .catch(() => {})
       .finally(() => { if (!cancelled) loadItems() })
     return () => { cancelled = true }
@@ -541,7 +553,7 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   }, [t])
 
   const value = useMemo(() => ({
-    items, isLoadingItems,
+    items, isLoadingItems, priceRevision,
     cart, wishlist, wallet, balanceHidden, toggleBalanceHidden, withdrawableBalance, cartTotal,
     profileComplete, userProfile, openProfileCompletion,
     addToCart, removeFromCart, clearCart,
@@ -552,7 +564,7 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     listedSkins, listForSale, delistSkin,
     refreshWallet,
   }), [
-    items, isLoadingItems,
+    items, isLoadingItems, priceRevision,
     cart, wishlist, wallet, balanceHidden, toggleBalanceHidden, withdrawableBalance, cartTotal,
     profileComplete, userProfile, openProfileCompletion,
     addToCart, removeFromCart, clearCart,

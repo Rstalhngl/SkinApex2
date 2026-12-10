@@ -10,7 +10,7 @@ import {
   subscribeListings, syncListings, updateListingPrice, type Listing,
 } from "@/lib/listings"
 
-const COMMISSION_RATE = 0.07  // 7% platform commission
+const COMMISSION_RATE = PLATFORM_COMMISSION
 const INV_PAGE_SIZE = 48
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
@@ -28,8 +28,14 @@ import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { OrdersPanel } from "@/components/orders-panel"
 import { formatPrice, steamProfileUrl } from "@/lib/skins"
-import { listingErrorMessage } from "@/lib/listing-errors"
+import { formatTryAmount } from "@/lib/display-fx"
+import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { netAfterCommission, PLATFORM_COMMISSION } from "@/lib/money"
+import { useCurrency } from "@/lib/currency"
+import { usableSteamName } from "@/lib/steam-name"
+import { listingErrorMessage, nextListingPriceDraft } from "@/lib/listing-errors"
 import { fetchWalletData, fetchWithdrawals, type WalletTransaction, type WithdrawalRecord, type WithdrawalStatus } from "@/lib/user-data-client"
+import { fetchOwnInventory, type InventoryClientError } from "@/lib/inventory-client"
 import type { InventoryItem } from "@/lib/inventory-types"
 import { cn } from "@/lib/utils"
 
@@ -76,6 +82,8 @@ function ProfileTab() {
 
   if (!isLoggedIn || !steamProfile) return null
 
+  const displayName = usableSteamName(steamProfile.steamName, steamProfile.steamId) ?? t("profile.unnamed")
+
   return (
     <div className="flex flex-col items-center gap-4 p-6 text-center">
       <div className="relative">
@@ -98,7 +106,7 @@ function ProfileTab() {
       </div>
 
       <div>
-        <h2 className="text-lg font-bold text-foreground">{steamProfile.steamName ?? steamProfile.steamId}</h2>
+        <h2 className="text-lg font-bold text-foreground">{displayName}</h2>
         <p className="text-xs text-muted-foreground">Steam ID: {steamProfile.steamId}</p>
       </div>
 
@@ -130,7 +138,7 @@ function ProfileTab() {
       </button>
 
       <div className="w-full rounded-xl border border-border bg-input p-4 text-left text-sm">
-        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{t("wallet.recentTx")}</p>
+        <p className="mb-2 text-xs font-semibold text-muted-foreground">{t("wallet.recentTx")}</p>
         {transactions.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("wallet.noTx")}</p>
         ) : (
@@ -148,7 +156,7 @@ function ProfileTab() {
       </div>
 
       <div className="w-full rounded-xl border border-border bg-input p-4 text-left text-sm">
-        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">{t("wallet.withdrawHistory")}</p>
+        <p className="mb-2 text-xs font-semibold text-muted-foreground">{t("wallet.withdrawHistory")}</p>
         {withdrawals.length === 0 ? (
           <p className="text-xs text-muted-foreground">{t("wallet.noWithdrawals")}</p>
         ) : (
@@ -350,14 +358,14 @@ function InventoryTab({
   onListClick: (item: InventoryItem, price: number | null) => void
 }) {
   const { t } = useI18n()
+  useCurrency()
   const { steamProfile, items: marketItems } = useMarket()
   const [invItems, setInvItems] = useState<InventoryItem[]>([])
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<InventoryClientError | null>(null)
   const [total, setTotal] = useState(0)
   const [visibleTradable, setVisibleTradable] = useState(INV_PAGE_SIZE)
   const [visibleLocked, setVisibleLocked] = useState(INV_PAGE_SIZE)
-  const loadedFor = useRef<string | null>(null)
 
   const priceByHash = useMemo(() => {
     const map = new Map<string, number>()
@@ -369,64 +377,46 @@ function InventoryTab({
     return map
   }, [marketItems])
 
-  const fetchInv = async () => {
+  const applyInventory = (loaded: Awaited<ReturnType<typeof fetchOwnInventory>>) => {
+    setInvItems(loaded.items)
+    setTotal(loaded.total)
+    setError(loaded.error)
+    setLoading(false)
+  }
+
+  const fetchInv = (refresh = false) => {
     const steamId = steamProfile?.steamId
     if (!steamId) return
     setLoading(true)
     setError(null)
-    try {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 55_000)
-      const res = await fetch(`/api/inventory?steamId=${encodeURIComponent(steamId)}`, {
-        signal: controller.signal,
-        credentials: "same-origin",
-      })
-      clearTimeout(timer)
-      if (res.status === 429) throw new Error("rate_limited")
-      if (!res.ok) throw new Error(`http_${res.status}`)
-      const data = await res.json()
-      if (data.error === "private") { setError("private"); setInvItems([]); setTotal(0) }
-      else if (data.error === "timeout") { setError("timeout"); setInvItems([]); setTotal(0) }
-      else if (
-        data.error === "steam_429" ||
-        data.error === "steam_503" ||
-        data.error === "steam_unavailable"
-      ) {
-        setError("steam_busy")
-        setInvItems([])
-        setTotal(0)
-      } else if (data.error) { setError("error"); setInvItems([]); setTotal(0) }
-      else {
-        const safe = (data.items ?? []).filter(
-          (item: unknown): item is InventoryItem =>
-            typeof item === "object" &&
-            item !== null &&
-            typeof (item as InventoryItem).assetId === "string",
-        )
-        setInvItems(safe)
-        setTotal(data.total ?? safe.length)
-      }
-      loadedFor.current = steamId
-    } catch (e) {
-      setError(e instanceof Error && e.name === "AbortError" ? "timeout" : "error")
-      setInvItems([])
-      setTotal(0)
-    } finally { setLoading(false) }
+    void fetchOwnInventory(steamId, refresh).then(applyInventory)
   }
 
   useEffect(() => {
     const steamId = steamProfile?.steamId
     if (!active || !steamId) return
-    if (loadedFor.current === steamId) return
-    void fetchInv()
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    const watchdog = setTimeout(() => {
+      if (!cancelled) {
+        setLoading(false)
+        setError("timeout")
+      }
+    }, 18_000)
+    void fetchOwnInventory(steamId).then((loaded) => {
+      if (cancelled) return
+      clearTimeout(watchdog)
+      applyInventory(loaded)
+    })
+    return () => {
+      cancelled = true
+      clearTimeout(watchdog)
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, steamProfile?.steamId])
 
   useEffect(() => {
-    loadedFor.current = null
-    setInvItems([])
-    setTotal(0)
-    setError(null)
     setVisibleTradable(INV_PAGE_SIZE)
     setVisibleLocked(INV_PAGE_SIZE)
   }, [steamProfile?.steamId])
@@ -459,7 +449,7 @@ function InventoryTab({
         <ExternalLink className="h-3.5 w-3.5" />
         {t("inventory.makePublic")}
       </a>
-      <Button variant="outline" size="sm" onClick={() => { loadedFor.current = null; void fetchInv() }} className="border-border text-xs">
+      <Button variant="outline" size="sm" onClick={() => fetchInv(true)} className="border-border text-xs">
         <RefreshCw className="mr-1.5 h-3.5 w-3.5" />{t("inventory.retry")}
       </Button>
     </div>
@@ -471,11 +461,11 @@ function InventoryTab({
       <p className="text-xs text-muted-foreground">
         {error === "timeout"
           ? t("inventory.timeout")
-          : error === "steam_busy"
+          : error === "steam_busy" || error === "rate_limited"
             ? t("inventory.steamBusy")
             : t("inventory.error")}
       </p>
-      <Button variant="outline" size="sm" onClick={() => { loadedFor.current = null; void fetchInv() }} className="border-border">
+      <Button variant="outline" size="sm" onClick={() => fetchInv(true)} className="border-border">
         <RefreshCw className="mr-1.5 h-3 w-3" />{t("inventory.retry")}
       </Button>
     </div>
@@ -497,13 +487,13 @@ function InventoryTab({
     <div className="space-y-4 p-3">
       <div className="flex items-center justify-between px-1">
         <p className="text-xs text-muted-foreground">{total} item · {tradable.length} {t("inventory.tradable")}</p>
-        <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => { loadedFor.current = null; void fetchInv() }}>
+        <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => fetchInv(true)}>
           <RefreshCw className="mr-1 h-3 w-3" />{t("inventory.retry")}
         </Button>
       </div>
       {tradable.length > 0 && (
         <section>
-          <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wide text-success">
+          <p className="mb-2 px-1 text-[10px] font-semibold text-success">
             {t("inventory.tradable")} ({tradable.length})
           </p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2">
@@ -511,7 +501,7 @@ function InventoryTab({
               <InvCard
                 key={item.assetId}
                 item={item}
-                price={item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null}
+                price={referencePrice(item, priceByHash)}
                 onListClick={onListClick}
               />
             ))}
@@ -530,7 +520,7 @@ function InventoryTab({
       )}
       {locked.length > 0 && (
         <section className="opacity-60">
-          <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <p className="mb-2 px-1 text-[10px] font-semibold text-muted-foreground">
             {t("inventory.locked")} ({locked.length})
           </p>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2">
@@ -538,7 +528,7 @@ function InventoryTab({
               <InvCard
                 key={item.assetId}
                 item={item}
-                price={item.marketHashName ? priceByHash.get(item.marketHashName) ?? null : null}
+                price={referencePrice(item, priceByHash)}
                 onListClick={onListClick}
               />
             ))}
@@ -559,6 +549,12 @@ function InventoryTab({
   )
 }
 
+function referencePrice(item: InventoryItem, fallback: Map<string, number>): number | null {
+  const live = item.marketHashName ? getMarketReferencePriceTry(item.marketHashName) : null
+  if (live != null) return live
+  return item.marketHashName ? fallback.get(item.marketHashName) ?? null : null
+}
+
 function ListingDialog({
   item, refPrice, open, onClose, onConfirm
 }: {
@@ -570,22 +566,21 @@ function ListingDialog({
 }) {
   const [price, setPrice] = useState("")
   const [saving, setSaving] = useState(false)
+  const priceAsset = useRef<string | null>(null)
+  useCurrency()
 
   useEffect(() => {
-    if (open) {
-      setPrice(refPrice != null ? String(Math.round(refPrice)) : "")
-    } else {
-      setPrice("")
-    }
-  }, [open, refPrice])
+    const next = nextListingPriceDraft(open ? item?.assetId ?? null : null, priceAsset.current, refPrice)
+    priceAsset.current = next.assetId
+    if (next.price != null) setPrice(next.price)
+  }, [open, item, refPrice])
 
   if (!open || !item) return null
 
   const priceNum = parseFloat(price) || 0
-  const commission = Math.round(priceNum * COMMISSION_RATE)
-  const netToSeller = Math.round(priceNum * (1 - COMMISSION_RATE))
-  const fmt = (v: number) =>
-    new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(v)
+  const netToSeller = netAfterCommission(priceNum, COMMISSION_RATE)
+  const commission = Math.round((priceNum - netToSeller) * 100) / 100
+  const fmt = (v: number) => formatTryAmount(v, "TRY")
   const displayName = (item.name ?? "").replace("StatTrak™ ", "").replace("Souvenir ", "")
 
   const handleConfirm = async () => {
@@ -601,7 +596,7 @@ function ListingDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="border-border bg-card sm:max-w-sm" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="w-full min-w-0 overflow-hidden border-border bg-card sm:max-w-md [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Tag className="h-5 w-5 text-primary" />
@@ -612,23 +607,23 @@ function ListingDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={item.img || "/placeholder.svg"}
             alt={displayName}
-            className="h-14 w-16 object-contain"
+            className="h-14 w-16 shrink-0 object-contain"
             referrerPolicy="no-referrer"
             onError={(e) => { (e.target as HTMLImageElement).src = "/placeholder.svg" }}
           />
-          <div>
-            <p className="text-xs font-semibold text-foreground">{displayName}</p>
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 break-words text-xs font-semibold leading-snug text-foreground">{displayName}</p>
             {item.exterior && <p className="text-[10px] text-muted-foreground">{item.exterior}</p>}
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <Label className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+          <Label className="text-[10px] font-semibold text-muted-foreground">
             Satış Fiyatı (TL)
           </Label>
           <div className="relative">
@@ -648,17 +643,17 @@ function ListingDialog({
 
         {priceNum > 0 && (
           <div className="rounded-lg border border-border bg-input p-3 space-y-1 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Satış Fiyatı</span>
-              <span className="font-semibold text-foreground">{fmt(priceNum)}</span>
+            <div className="flex justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">Satış Fiyatı</span>
+              <span className="shrink-0 font-semibold text-foreground">{fmt(priceNum)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Platform Komisyonu (%7)</span>
-              <span className="text-destructive">-{fmt(commission)}</span>
+            <div className="flex justify-between gap-3">
+              <span className="min-w-0 text-muted-foreground">Platform Komisyonu (%4)</span>
+              <span className="shrink-0 text-destructive">-{fmt(commission)}</span>
             </div>
-            <div className="flex justify-between border-t border-border pt-1 mt-1">
-              <span className="font-bold text-foreground">Elinize Geçecek</span>
-              <span className="font-bold text-success">{fmt(netToSeller)}</span>
+            <div className="mt-1 flex justify-between gap-3 border-t border-border pt-1">
+              <span className="min-w-0 font-bold text-foreground">Elinize Geçecek</span>
+              <span className="shrink-0 font-bold text-success">{fmt(netToSeller)}</span>
             </div>
           </div>
         )}
@@ -729,10 +724,10 @@ function InvCard({
 
 // ─── Main export ──────────────────────────────────────────────────────────────
 
-export function ProfileSheet({ trigger }: { trigger?: React.ReactNode }) {
+export function ProfileSheet({ trigger, initialTab = "profile" }: { trigger?: React.ReactNode; initialTab?: string }) {
   const { t } = useI18n()
   const { steamProfile, openProfileCompletion } = useMarket()
-  const [tab, setTab] = useState("profile")
+  const [tab, setTab] = useState(initialTab)
   const [listingItem, setListingItem] = useState<InventoryItem | null>(null)
   const [listingRefPrice, setListingRefPrice] = useState<number | null>(null)
 
@@ -750,7 +745,7 @@ export function ProfileSheet({ trigger }: { trigger?: React.ReactNode }) {
     <>
       <Sheet>
         {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-        <SheetContent className="flex h-full w-full flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-lg">
+        <SheetContent className="flex h-full w-full max-w-[100vw] flex-col gap-0 overflow-hidden border-border bg-card p-0 sm:max-w-lg">
           <SheetHeader className="shrink-0 border-b border-border px-5 py-4">
             <SheetTitle className="flex items-center gap-2 text-foreground">
               <User className="h-5 w-5 text-primary" />
@@ -801,7 +796,7 @@ export function ProfileSheet({ trigger }: { trigger?: React.ReactNode }) {
             return false
           }
           if (!result.listing) {
-            const msg = listingErrorMessage(result.error, t)
+            const msg = listingErrorMessage(result.error, t, { retryAfterSeconds: result.retryAfterSeconds })
             toast.error(msg.title)
             return false
           }

@@ -20,7 +20,8 @@ export function RadixPointerFix() {
         ) {
           // Small timeout to let Radix finish its close animation / cleanup
           setTimeout(() => {
-            if (document.body.style.pointerEvents === "none") {
+            const open = document.querySelector('[role="dialog"][data-state="open"]')
+            if (!open && document.body.style.pointerEvents === "none") {
               document.body.style.pointerEvents = ""
             }
           }, 100)

@@ -5,8 +5,10 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { spawnSync } from "node:child_process"
+import { register } from "node:module"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
+register(pathToFileURL(join(root, "scripts/ts-resolve.mjs")).href)
 
 test("checkout errors handle item_not_deposited", () => {
   const src = readFileSync(join(root, "lib/checkout-errors.ts"), "utf8")
@@ -69,6 +71,14 @@ test("admin email subjects avoid generic fallback for known alerts", async () =>
   assert.doesNotMatch(withdraw, /SkinApex admin uyarısı/)
 })
 
+test("steam inventory pagination reads more_items", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/steam-community-inventory.ts")).href)
+  assert.equal(mod.inventoryPageHasMore({ more_items: 1 }), true)
+  assert.equal(mod.inventoryPageHasMore({ more_items: true }), true)
+  assert.equal(mod.inventoryPageHasMore({ more: 1 }), true)
+  assert.equal(mod.inventoryPageHasMore({ more_items: 0, more: 0 }), false)
+})
+
 test("cart merges local and server listing ids on login", () => {
   const storageSrc = readFileSync(join(root, "lib/cart-storage.ts"), "utf8")
   const resolverSrc = readFileSync(join(root, "lib/cart-resolver.ts"), "utf8")
@@ -85,4 +95,444 @@ test("cart merges local and server listing ids on login", () => {
   assert.doesNotMatch(providerSrc, /hydrateCart/)
   assert.doesNotMatch(providerSrc, /syncCartPrices/)
   assert.doesNotMatch(providerSrc, /cartListingIdsRef/)
+})
+
+test("category nav sits under the header and filters by weapon", () => {
+  const nav = readFileSync(join(root, "components/category-nav.tsx"), "utf8")
+  const page = readFileSync(join(root, "components/marketplace.tsx"), "utf8")
+  for (const key of ["knife", "glove", "pistol", "rifle", "smg", "heavy", "agent", "sticker", "music"]) {
+    assert.match(nav, new RegExp(`"${key}"`))
+  }
+  assert.doesNotMatch(nav, /nav\.browse"/)
+  assert.doesNotMatch(nav, /cursor-default/)
+  assert.match(nav, /nav\.browseAll/)
+  assert.match(nav, /"knife"/)
+  assert.match(nav, /data-weapon-panel/)
+  assert.match(nav, /data-weapon-types/)
+  assert.match(nav, /WEAPONS_BY_CATEGORY/)
+  assert.match(page, /<CategoryNav/)
+  assert.match(page, /stickyRef/)
+})
+
+test("snow falls only during meteorological winter", async () => {
+  const winter = await import(pathToFileURL(join(root, "lib/winter.ts")).href)
+  assert.equal(winter.isWinterSeason(new Date(2026, 11, 1)), true)
+  assert.equal(winter.isWinterSeason(new Date(2026, 11, 10)), true)
+  assert.equal(winter.isWinterSeason(new Date(2027, 0, 15)), true)
+  assert.equal(winter.isWinterSeason(new Date(2027, 1, 28)), true)
+  assert.equal(winter.isWinterSeason(new Date(2027, 2, 1)), false)
+  assert.equal(winter.isWinterSeason(new Date(2026, 10, 30)), false)
+  assert.equal(winter.isWinterSeason(new Date(2026, 6, 1)), false)
+  const ui = readFileSync(join(root, "components/snowfall.tsx"), "utf8")
+  assert.match(ui, /isWinterSeason/)
+  assert.match(ui, /pointer-events-none/)
+  assert.match(ui, /prefers-reduced-motion/)
+})
+
+test("weapon skins sort from most expensive to cheapest", async () => {
+  const catalog = await import(pathToFileURL(join(root, "lib/skin-order.ts")).href)
+  assert.equal(catalog.compareSkinPrice(10, 2), -8)
+  assert.equal(catalog.compareSkinPrice(2, 10), 8)
+  assert.equal(catalog.compareSkinPrice(null, 10), 1)
+  assert.equal(catalog.compareSkinPrice(10, null), -1)
+  assert.equal(catalog.skinLabel({ pattern: "Doppler", phase: "Ruby", image: "", color: "" }), "Doppler (Ruby)")
+  assert.deepEqual(catalog.skinMarketNames("Bayonet", { pattern: "Doppler", phase: "Ruby" }), [
+    "Bayonet | Doppler Ruby",
+    "Bayonet | Doppler (Ruby)",
+  ])
+  assert.deepEqual(catalog.skinMarketNames("AK-47", { pattern: "Redline" }), ["AK-47 | Redline"])
+  assert.ok(catalog.phaseRank("Black Pearl") > catalog.phaseRank("Phase 1"))
+  const ui = readFileSync(join(root, "components/category-nav.tsx"), "utf8")
+  assert.match(ui, /brightness\(0\)_invert\(1\)/)
+  assert.match(ui, /loadWeaponCatalog/)
+  assert.match(ui, /data-finish-card/)
+  assert.match(ui, /skinQuotePrice/)
+  assert.doesNotMatch(ui, /data-type-card="silhouette"/)
+  assert.match(ui, /line-clamp-2/)
+  assert.match(ui, /formatCompactPrice/)
+  assert.match(ui, /data-type-selected/)
+  const fx = await import(pathToFileURL(join(root, "lib/display-fx.ts")).href)
+  assert.equal(fx.formatCompactPrice(21042.39, "TRY"), "₺21.042")
+  fx.setDisplayFx("USD", { TRY: 1, USD: 1 / 46 })
+  assert.equal(fx.formatCompactPrice(21042.39, "USD"), "$457")
+})
+
+test("charm prices use the souvenir market name and kuruş commission", async () => {
+  const prices = readFileSync(join(root, "lib/cs2-api.ts"), "utf8")
+  assert.match(prices, /Souvenir Charm \|/)
+  assert.match(prices, /getMarketReferencePriceTry/)
+  const money = await import(pathToFileURL(join(root, "lib/money.ts")).href)
+  assert.equal(money.netAfterCommission(5, 0.07), 4.65)
+  assert.equal(money.PLATFORM_COMMISSION, 0.04)
+  assert.equal(money.netAfterCommission(100, money.PLATFORM_COMMISSION), 96)
+})
+
+test("inspect links only fill Steam's own preview template", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/inspect-link.ts")).href)
+  const owner = "76561198000000000"
+  const asset = "123456789"
+  const template = "steam://rungame/730/76561202255233023/+csgo_econ_action_preview%20S%owner_steamid%A%assetid%D999"
+  const link = mod.resolveInspectLink(
+    { actions: [{ name: "Inspect in Game...", link: template }] },
+    owner,
+    asset,
+  )
+  assert.equal(link, template.replace("%owner_steamid%", owner).replace("%assetid%", asset))
+  assert.equal(
+    mod.resolveInspectLink(
+      { market_actions: [{ name: "Inspect in Game...", link: template.replace("%owner_steamid%", "%listingid%") }] },
+      owner,
+      asset,
+    ),
+    undefined,
+  )
+  assert.equal(mod.resolveInspectLink({ actions: [] }, owner, asset), undefined)
+  assert.equal(mod.resolveInspectLink({ actions: [{ name: "Inspect in Game...", link: "https://example.com" }] }, owner, asset), undefined)
+
+  const certificate = "AABBCCDD"
+  const current = "steam://run/730//+csgo_econ_action_preview%20%propid:6%"
+  assert.equal(
+    mod.resolveInspectLink(
+      { actions: [{ name: "Inspect in Game...", link: current }] },
+      owner,
+      asset,
+    ),
+    undefined,
+  )
+  assert.equal(
+    mod.resolveInspectLink(
+      { actions: [{ name: "Inspect in Game...", link: current }], market_actions: [{ name: "Inspect in Game...", link: current }] },
+      owner,
+      asset,
+      [{ propertyid: 6, string_value: certificate }],
+    ),
+    `steam://run/730//+csgo_econ_action_preview%20${certificate}`,
+  )
+  assert.equal(mod.isInspectLink(`steam://run/730//+csgo_econ_action_preview%20${certificate}`), true)
+  assert.equal(mod.isInspectLink("steam://run/730//+csgo_econ_action_preview%20%propid:6%"), false)
+
+  const inventory = await import(pathToFileURL(join(root, "lib/steam-community-inventory.ts")).href)
+  const attached = inventory.attachAssetProperties(
+    [{ assetid: asset, classid: "1", instanceid: "2" }],
+    [{ assetid: asset, asset_properties: [{ propertyid: 6, string_value: certificate }] }],
+  )
+  assert.equal(attached[0].asset_properties[0].string_value, certificate)
+  const untouched = inventory.attachAssetProperties(
+    [{ assetid: asset, asset_properties: [{ propertyid: 2, float_value: "0.2" }] }],
+    [{ assetid: asset, asset_properties: [{ propertyid: 6, string_value: certificate }] }],
+  )
+  assert.equal(untouched[0].asset_properties[0].propertyid, 2)
+})
+
+test("listing ownership uses a snapshot or a stored listing without calling Steam", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/listing-ownership.ts")).href)
+  const route = readFileSync(join(root, "app/api/listings/route.ts"), "utf8")
+  assert.match(route, /verifyListingOwnership/)
+  assert.doesNotMatch(route, /skipCache/)
+  const now = 1_700_000_000_000
+  const assetId = "54536438119"
+  let calls = 0
+  const boom = async () => {
+    calls += 1
+    throw new Error("steam called")
+  }
+
+  const fromSnapshot = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 5 * 60_000, assetIds: [assetId] },
+    storedAssetIds: [],
+  }, boom)
+  assert.equal(fromSnapshot.ok, true)
+  assert.equal(fromSnapshot.source, "snapshot")
+
+  const republish = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: null,
+    storedAssetIds: [assetId],
+  }, boom)
+  assert.equal(republish.ok, true)
+  assert.equal(republish.source, "listing")
+
+  const stillCached = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 30 * 60_000, assetIds: [assetId] },
+    storedAssetIds: [],
+  }, boom)
+  assert.equal(stillCached.ok, true)
+  assert.equal(stillCached.source, "snapshot")
+  assert.equal(calls, 0)
+
+  const tradedAway = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 60_000, assetIds: [] },
+    storedAssetIds: [assetId],
+  }, boom)
+  assert.equal(tradedAway.ok, false)
+  assert.equal(tradedAway.error, "not_found")
+  assert.equal(calls, 0)
+
+  const needsLive = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 2 * 60_000, assetIds: [assetId], inspectReady: false },
+    storedAssetIds: [assetId],
+  }, async () => {
+    calls += 1
+    return new Set([assetId])
+  })
+  assert.equal(needsLive.ok, true)
+  assert.equal(needsLive.source, "steam")
+  assert.equal(calls, 1)
+
+  const fetched = await mod.resolveListingOwnership({
+    now,
+    assetId,
+    snapshot: { fetchedAt: now - 11 * 60_000, assetIds: ["other"] },
+    storedAssetIds: [],
+  }, async () => new Set([assetId]))
+  assert.equal(fetched.ok, true)
+  assert.equal(fetched.source, "steam")
+})
+
+test("steam community requests use the user-agent Steam accepts from Node", async () => {
+  const inventory = await import(pathToFileURL(join(root, "lib/steam-community-inventory.ts")).href)
+  const headers = inventory.steamCommunityRequestHeaders("76561198000000000")
+  assert.equal(headers["User-Agent"], "curl/8.5.0")
+  assert.equal(headers["Accept-Language"], "*")
+  assert.equal(headers.Accept.includes("application/json"), true)
+  assert.equal(JSON.stringify(headers).includes("Chrome"), false)
+  assert.equal(JSON.stringify(headers).includes("en-US"), false)
+  assert.equal("Cookie" in headers, false)
+  const gateSource = readFileSync(join(root, "lib/steam-inventory-gate.ts"), "utf8")
+  assert.match(gateSource, /STEAM_PAGE_INTERVAL_MS = 1_000/)
+})
+
+test("steam inventory backoff waits on 429 and honors Retry-After", async () => {
+  const gate = await import(pathToFileURL(join(root, "lib/steam-inventory-gate.ts")).href)
+  assert.equal(gate.parseRetryAfterMs("120", 0), 120_000)
+  assert.equal(gate.backoffDelayMs(0, undefined, () => 0), 1_000)
+  assert.equal(gate.backoffDelayMs(1, undefined, () => 0), 2_000)
+  assert.ok(gate.backoffDelayMs(0, 100, () => 0) >= 750)
+
+  const limiter = gate.createSteamInventoryLimiter({
+    random: () => 0,
+    maxInlineWaitMs: 5_000,
+    maxAttempts: 3,
+    sellerIntervalMs: 0,
+    pageIntervalMs: 0,
+  })
+  let calls = 0
+  const sleeps = []
+  const result = await limiter.run({
+    steamId: "seller",
+    cacheKey: "seller:retry",
+    now: () => 1_000_000,
+    sleep: async (ms) => { sleeps.push(ms) },
+    perform: async () => {
+      calls += 1
+      if (calls === 1) throw new gate.SteamRetryableError(429, 1_000)
+      return "ok"
+    },
+  })
+  assert.equal(result, "ok")
+  assert.equal(calls, 2)
+  assert.deepEqual(sleeps, [1_000])
+
+  const blocked = gate.createSteamInventoryLimiter({
+    random: () => 0,
+    maxInlineWaitMs: 2_000,
+    sellerIntervalMs: 0,
+  })
+  let blockedCalls = 0
+  await assert.rejects(
+    () => blocked.run({
+      steamId: "seller",
+      cacheKey: "seller:block",
+      now: () => 1_000_000,
+      sleep: async () => { throw new Error("tight loop") },
+      perform: async () => {
+        blockedCalls += 1
+        throw new gate.SteamRetryableError(429, 120_000)
+      },
+    }),
+    (error) => error instanceof gate.SteamInventoryRateLimitError && error.retryAfterSeconds === 120,
+  )
+  assert.equal(blockedCalls, 1)
+  assert.equal(blocked.remainingMs(1_000_000), 120_000)
+
+  const cached = gate.createSteamInventoryLimiter({ sellerIntervalMs: 0, cacheMs: 60_000 })
+  let cacheCalls = 0
+  const load = () => cached.run({
+    steamId: "seller",
+    cacheKey: "seller:cache",
+    now: () => 5_000,
+    sleep: async () => {},
+    perform: async () => {
+      cacheCalls += 1
+      return "page"
+    },
+  })
+  assert.equal(await load(), "page")
+  assert.equal(await load(), "page")
+  assert.equal(cacheCalls, 1)
+})
+
+test("steam limit message names the wait and the typed price is kept", async () => {
+  const errors = await import(pathToFileURL(join(root, "lib/listing-errors.ts")).href)
+  const i18n = readFileSync(join(root, "lib/i18n.tsx"), "utf8")
+  assert.match(i18n, /Steam is limiting requests, please try again in about \{minutes\} minutes/)
+  const t = (key, vars) => {
+    if (key === "listings.errorSteamLimited") {
+      return `Steam is limiting requests, please try again in about ${vars.minutes} minutes`
+    }
+    return key
+  }
+  assert.equal(
+    errors.listingErrorMessage("steam_rate_limited", t, { retryAfterSeconds: 90 }).title,
+    "Steam is limiting requests, please try again in about 2 minutes",
+  )
+  const opened = errors.nextListingPriceDraft("asset-1", null, 171.12)
+  assert.equal(opened.price, "171.12")
+  const kept = errors.nextListingPriceDraft("asset-1", opened.assetId, 99)
+  assert.equal(kept.price, null)
+  assert.equal(errors.nextListingPriceDraft(null, kept.assetId, 171.12).price, "")
+})
+
+test("inspect backfill uses the stored certificate and skips a snapshot that lacks one", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/inspect-backfill.ts")).href)
+  const seller = "76561198000000000"
+  const assetId = "54536438119"
+  const certificate = "AABBCCDD1122"
+  const ready = mod.planInspectBackfill(
+    [{ id: "listing-1", sellerId: seller, assetId, status: "active", marketHashName: "AK-47 | Ice Coaled (Field-Tested)" }],
+    new Map([[seller, { items: [{
+      assetId,
+      assetProperties: [
+        { propertyid: 1, int_value: "973" },
+        { propertyid: 2, float_value: "0.246803984" },
+        { propertyid: 6, string_value: certificate },
+      ],
+    }] }]]),
+  )
+  assert.equal(ready.updates.length, 1)
+  assert.equal(ready.updates[0].inspectLink, `steam://run/730//+csgo_econ_action_preview%20${certificate}`)
+  assert.equal(ready.updates[0].float, 0.246803984)
+  assert.equal(ready.updates[0].patternSeed, 973)
+  assert.equal(ready.sellersMissingCertificate.length, 0)
+
+  const missing = mod.planInspectBackfill(
+    [{ id: "listing-2", sellerId: seller, assetId, status: "active" }],
+    new Map([[seller, { items: [{ assetId, exterior: "Field-Tested", hasFloat: true }] }]]),
+  )
+  assert.equal(missing.updates.length, 0)
+  assert.match(missing.skipped[0].reason, /property 6 item certificate/)
+  assert.match(missing.skipped[0].reason, /live Steam fetch is required/)
+  assert.deepEqual(missing.sellersMissingCertificate, [seller])
+
+  const merged = mod.applySteamInspectToSnapshotItems(
+    seller,
+    [{ assetId, name: "AK-47 | Ice Coaled", exterior: "Field-Tested" }],
+    [{
+      assetid: assetId,
+      classid: "1",
+      instanceid: "2",
+      asset_properties: [{ propertyid: 6, string_value: certificate }, { propertyid: 2, float_value: "0.2468" }],
+    }],
+    [{ classid: "1", instanceid: "2", actions: [{ link: "steam://run/730//+csgo_econ_action_preview%20%propid:6%" }] }],
+  )
+  assert.equal(merged[0].name, "AK-47 | Ice Coaled")
+  assert.equal(merged[0].inspectLink, `steam://run/730//+csgo_econ_action_preview%20${certificate}`)
+  assert.equal(merged[0].float, 0.2468)
+  assert.equal(mod.snapshotHasInspectPayload(merged), true)
+  assert.equal(mod.snapshotHasInspectPayload([{ assetId, exterior: "Field-Tested" }]), false)
+})
+
+test("hero pool keeps expensive varied weapons and real prices", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/hero-features.ts")).href)
+  const skin = (pattern, color = "#eb4b4b") => ({ pattern, image: `https://cdn.example/${pattern}.png`, color })
+  const weapons = ["Karambit", "M9 Bayonet", "AK-47", "AWP", "Glock-18", "USP-S", "MP7", "Nova", "Sport Gloves", "Butterfly Knife", "Desert Eagle", "M4A4"]
+  const catalog = {}
+  const quotes = new Map()
+  weapons.forEach((weapon, index) => {
+    catalog[weapon] = {
+      base: null,
+      skins: [skin("Alpha", weapon === "Sport Gloves" ? "#112233" : "#eb4b4b"), skin("Beta")],
+    }
+    quotes.set(`${weapon}|Alpha`, 1000 - index)
+    quotes.set(`${weapon}|Beta`, 500 - index)
+    quotes.set(`${weapon}|Gamma`, 100 - index)
+  })
+  catalog.Sticker = { base: null, skins: [skin("Howl")] }
+  catalog.Case = { base: null, skins: [skin("Glove Case")] }
+  quotes.set("Sticker|Howl", 9000)
+  quotes.set("Case|Glove Case", 8000)
+
+  const listings = [
+    { type: "Karambit", title: "Alpha", img: "https://cdn.example/live.png", price: 50, rarity: "covert", marketHashName: "★ Karambit | Alpha (Factory New)", listingId: "live-cheap" },
+    { type: "AWP", title: "Alpha", img: "https://cdn.example/awp.png", price: 4000, rarity: "covert", marketHashName: "AWP | Alpha (Minimal Wear)", listingId: "live-awp" },
+    { type: "Sticker", title: "Howl", img: "https://cdn.example/sticker.png", price: 9000, rarity: "contraband", listingId: "sticker" },
+    { type: "Agent", title: "Sir Bloody", img: "https://cdn.example/agent.png", price: 7000, rarity: "covert", listingId: "agent" },
+    { type: "Music Kit", title: "Splash", img: "https://cdn.example/music.png", price: 6000, rarity: "covert", listingId: "music" },
+    { type: "AK-47", title: "Blank", img: "/placeholder.svg", price: 5000, rarity: "covert", listingId: "blank" },
+    { type: "Nomad Knife", title: "Emerald", img: "https://cdn.example/nomad.png", price: 5000, rarity: "covert", listingId: "nomad" },
+  ]
+
+  const pool = mod.collectHeroCandidates({
+    listings,
+    catalog,
+    quote: (weapon, item) => quotes.get(`${weapon}|${item.pattern}`) ?? null,
+  })
+
+  assert.ok(pool.length >= 12 && pool.length <= 20)
+  const perWeapon = new Map()
+  for (const item of pool) {
+    perWeapon.set(item.weapon, (perWeapon.get(item.weapon) ?? 0) + 1)
+    assert.ok(item.price > 0)
+    assert.notEqual(item.image, "/placeholder.svg")
+    assert.ok(!/sticker|agent|music|case/i.test(item.weapon))
+  }
+  for (const count of perWeapon.values()) assert.ok(count <= 2)
+
+  const karambit = pool.find((item) => item.id === "karambit | alpha")
+  assert.equal(karambit.priceKind, "live")
+  assert.equal(karambit.price, 50)
+  assert.equal(karambit.listingId, "live-cheap")
+
+  const awp = pool.find((item) => item.id === "awp | alpha")
+  assert.equal(awp.priceKind, "live")
+  assert.equal(awp.price, 4000)
+  assert.equal(awp.listingId, "live-awp")
+
+  const nomad = pool.find((item) => item.listingId === "nomad")
+  assert.equal(nomad.priceKind, "live")
+  assert.equal(nomad.price, 5000)
+  assert.equal(nomad.name, "Nomad Knife | Emerald")
+
+  const gloves = pool.find((item) => item.id === "sport gloves | alpha")
+  assert.equal(gloves.glow, mod.HERO_NEUTRAL_GLOW)
+  assert.equal(gloves.priceKind, "ref")
+  assert.equal(gloves.price, 992)
+
+  const once = mod.shuffleHeroPool(pool, 42)
+  const twice = mod.shuffleHeroPool(pool, 42)
+  assert.deepEqual(once.map((item) => item.id), twice.map((item) => item.id))
+  assert.equal(pool.length, once.length)
+
+  const slides = mod.heroSlidePicks(once)
+  assert.equal(slides.length, 4)
+  assert.equal(new Set(slides.map((item) => item.id)).size, 4)
+
+  assert.deepEqual(mod.heroSlidePicks([]), [])
+  assert.deepEqual(mod.heroSlidePicks(["a"]).length, 4)
+  const pair = mod.heroSlidePicks(["a", "b"])
+  const trio = mod.heroSlidePicks(["a", "b", "c"])
+  for (const picks of [pair, trio]) {
+    for (let i = 0; i < picks.length; i++) {
+      assert.notEqual(picks[i], picks[(i + 1) % picks.length])
+    }
+  }
 })

@@ -13,6 +13,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, formatUSD } from "@/lib/skins"
+import { getMarketReferencePriceTry } from "@/lib/cs2-api"
+import { tryFromUsd } from "@/lib/display-fx"
+import { useCurrency } from "@/lib/currency"
 import { sendOffer } from "@/lib/offers"
 import { offerErrorMessage } from "@/lib/checkout-errors"
 import { useI18n } from "@/lib/i18n"
@@ -32,6 +35,8 @@ export function OfferDialog({
 }) {
   const { steamProfile, isLoggedIn, tradeUrl, profileComplete, openProfileCompletion } = useMarket()
   const { t } = useI18n()
+  useCurrency()
+  const marketTry = skin?.marketHashName ? getMarketReferencePriceTry(skin.marketHashName) : null
   const [sending, setSending] = useState(false)
   const [mssAccepted, setMssAccepted] = useState(false)
 
@@ -62,9 +67,8 @@ export function OfferDialog({
     ? Math.max(0, Math.min(100, Math.round(((tryValue - minTry) / (listingTry - minTry)) * 100)))
     : 100
 
-  const usdEquiv = listingTry > 0 && skin?.priceUsd
-    ? (tryValue / listingTry) * skin.priceUsd
-    : tryValue / 45.96
+  const usdPerLira = tryFromUsd(1)
+  const usdEquiv = usdPerLira > 0 ? tryValue / usdPerLira : 0
 
   const handleSend = async () => {
     if (!skin || sending) return
@@ -127,7 +131,7 @@ export function OfferDialog({
 
   return (
     <Dialog open={!!skin} onOpenChange={handleOpen}>
-      <DialogContent className="border-border bg-card sm:max-w-sm" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="border-border bg-card sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Handshake className="h-5 w-5 text-primary" />
@@ -153,12 +157,14 @@ export function OfferDialog({
             <span className="text-muted-foreground">{t("offer.listingPrice")}</span>
             <div className="flex flex-col items-end">
               <span className="font-bold text-foreground">{formatPrice(skin.price)}</span>
-              <span className="text-[10px] text-muted-foreground/60">{formatUSD(skin.price)}</span>
+              {marketTry != null && (
+                <span className="text-[10px] text-muted-foreground/60">{t("card.market")} {formatPrice(marketTry)}</span>
+              )}
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            <Label className="text-xs font-semibold text-muted-foreground">
               {t("offer.yourOffer")}
             </Label>
             <div className="flex items-center gap-2">
@@ -221,7 +227,7 @@ export function OfferDialog({
           <Button
             onClick={handleSend}
             disabled={sending || tryValue < minTry || tryValue > listingTry || !mssAccepted}
-            className="w-full bg-primary font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+            className="w-full bg-primary font-semibold text-primary-foreground hover:bg-primary/90"
           >
             <Handshake className="mr-2 h-4 w-4" />
             {sending ? t("offer.sending") : `${t("offer.send")} — ${fmt(tryValue)}`}

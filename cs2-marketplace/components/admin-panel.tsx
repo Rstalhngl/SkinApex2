@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/api-client"
 import { formatPrice } from "@/lib/skins"
 import type { Sale } from "@/lib/sale-types"
 import { useMarket } from "@/components/market-provider"
+import { useCurrency } from "@/lib/currency"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -271,6 +272,7 @@ function WithdrawalCard({
 
 export function AdminPanel() {
   const { t } = useI18n()
+  useCurrency()
   const { isLoggedIn } = useMarket()
   const [loading, setLoading] = useState(true)
   const [allowed, setAllowed] = useState(false)

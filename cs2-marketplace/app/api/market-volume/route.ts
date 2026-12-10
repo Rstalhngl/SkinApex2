@@ -6,7 +6,7 @@ let cached: {
   ts: number
 } | null = null
 
-const CACHE_MS = 6 * 60 * 60 * 1000 // 6 hours
+const CACHE_MS = 30 * 60 * 1000
 
 export async function GET() {
   if (cached && Date.now() - cached.ts < CACHE_MS) {
@@ -40,8 +40,8 @@ export async function GET() {
       const name = item.market_hash_name
       if (!name) continue
       if (item.quantity > 0) volume[name] = item.quantity
-      // Use suggested_price as the primary real-world price reference
-      const price = item.suggested_price ?? item.median_price ?? item.min_price
+      const live = item.quantity > 0 ? (item.min_price ?? item.median_price) : null
+      const price = live ?? item.suggested_price ?? item.median_price ?? item.min_price
       if (price && price > 0) prices[name] = price
     }
 

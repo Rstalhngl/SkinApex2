@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button"
 import { useState } from "react"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, formatUSD, isOwnListing, steamMarketUrl } from "@/lib/skins"
+import { getMarketReferencePriceTry, getMarketReferencePriceUsd } from "@/lib/cs2-api"
+import { useCurrency } from "@/lib/currency"
 import { OfferDialog } from "@/components/offer-dialog"
 import { FloatWearMarker } from "@/components/float-wear-bar"
 import { cn } from "@/lib/utils"
@@ -26,6 +28,9 @@ export function InspectDialog({
 }) {
   const { addToCart, toggleWishlist, isWished, steamProfile } = useMarket()
   const { t } = useI18n()
+  useCurrency()
+  const marketTry = skin?.marketHashName ? getMarketReferencePriceTry(skin.marketHashName) : null
+  const marketUsd = skin?.marketHashName ? getMarketReferencePriceUsd(skin.marketHashName) : undefined
   const wished = skin ? isWished(skin.listingId) : false
   const isMyListing = skin ? isOwnListing(skin, steamProfile?.steamId) : false
   const [offerSkin, setOfferSkin] = useState<Skin | null>(null)
@@ -33,7 +38,7 @@ export function InspectDialog({
   return (
     <>
     <Dialog open={!!skin} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="border-border bg-card sm:max-w-lg" onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}>
+      <DialogContent className="border-border bg-card sm:max-w-lg">
         {skin && (
           <>
             <DialogHeader>
@@ -76,20 +81,26 @@ export function InspectDialog({
                   </div>
                 </Row>
               )}
-              <Row label={t("inspect.discountRate")}>
-                {skin.discount < 0 ? (
-                  <span className="font-bold text-destructive">+{Math.abs(skin.discount)}% {t("inspect.aboveMarket")}</span>
-                ) : (
-                  <span className="font-bold text-success">{t("inspect.off", { n: skin.discount })}</span>
-                )}
-              </Row>
-              <Row label={t("inspect.listPrice")}>
-                <span className="text-muted-foreground line-through">{formatPrice(skin.oldPrice)}</span>
-              </Row>
+              {marketTry != null && skin.discount !== 0 && (
+                <Row label={t("inspect.discountRate")}>
+                  {skin.discount < 0 ? (
+                    <span className="font-bold text-destructive">+{Math.abs(skin.discount)}% {t("inspect.aboveMarket")}</span>
+                  ) : (
+                    <span className="font-bold text-success">{t("inspect.off", { n: skin.discount })}</span>
+                  )}
+                </Row>
+              )}
+              {marketTry != null && (
+                <Row label={t("card.market")}>
+                  <span className="font-semibold text-foreground">{formatPrice(marketTry)}</span>
+                </Row>
+              )}
               <Row label={t("inspect.yourPrice")}>
                 <div className="flex flex-col items-end gap-0.5">
                   <span className="font-bold text-success">{formatPrice(skin.price)}</span>
-                  <span className="text-[10px] text-muted-foreground/70">{t("inspect.steamRef")} {formatUSD(skin.priceUsd ?? skin.price)}</span>
+                  {marketUsd != null && (
+                    <span className="text-[10px] text-muted-foreground/70">{t("inspect.steamRef")} {formatUSD(marketUsd)}</span>
+                  )}
                 </div>
               </Row>
               <Row label={t("inspect.delivery")}>
@@ -102,7 +113,7 @@ export function InspectDialog({
             {/* Stickers */}
             {skin.stickers.length > 0 && (
               <div className="space-y-1.5 rounded-lg border border-border bg-input px-4 py-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-semibold text-muted-foreground">
                   {t("inspect.stickers")}
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -170,7 +181,7 @@ export function InspectDialog({
                     addToCart(skin)
                     onClose()
                   }}
-                  className="h-12 flex-1 bg-primary text-sm font-bold uppercase tracking-wide text-primary-foreground hover:bg-primary/90"
+                  className="h-12 flex-1 bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
                   {t("inspect.lockAdd")}
                 </Button>

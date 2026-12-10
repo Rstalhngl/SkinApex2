@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { Inter, Space_Grotesk } from 'next/font/google'
 import { AnalyticsLoader } from '@/components/analytics-loader'
 import { RootProviders } from '@/components/root-providers'
 import './globals.css'
 
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
+const display = Space_Grotesk({ subsets: ["latin"], weight: ["700"], variable: "--font-grotesk" })
 
 const siteUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "https://skinapex.net"
 
@@ -47,13 +47,16 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="tr" className="bg-background" suppressHydrationWarning>
+    <html lang="tr" className={`${inter.variable} ${display.variable} bg-background`} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <RootProviders>{children}</RootProviders>
         {process.env.NODE_ENV === 'production' && <AnalyticsLoader />}
         <script dangerouslySetInnerHTML={{ __html: `
   const observer = new MutationObserver(() => {
-    document.body.style.pointerEvents = "auto";
+    const open = document.querySelector('[role="dialog"][data-state="open"]');
+    if (!open && document.body.style.pointerEvents === "none") {
+      document.body.style.pointerEvents = "";
+    }
   });
   observer.observe(document.body, { attributes: true, attributeFilter: ["style"] });
 ` }} />

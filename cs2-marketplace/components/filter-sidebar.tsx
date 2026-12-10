@@ -1,25 +1,17 @@
 "use client"
 
-import { RotateCcw, SlidersHorizontal } from "lucide-react"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { RotateCcw } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Slider } from "@/components/ui/slider"
 import { Input } from "@/components/ui/input"
 import { FloatRangeFilter } from "@/components/float-wear-bar"
 import { FLOAT_MAX, FLOAT_MIN } from "@/lib/float-wear"
+import { useCurrency } from "@/lib/currency"
+import { formatCompactPrice } from "@/lib/display-fx"
 import { useI18n } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
-import {
-  CATEGORIES, getListedWeaponsInCategory, RARITIES,
-  type CategoryKey, type Rarity, type Skin,
-} from "@/lib/skins"
+import { RARITIES, type CategoryKey, type Rarity } from "@/lib/skins"
 
 export type SortKey =
   | "all"
@@ -36,6 +28,7 @@ export interface Filters {
   sort: SortKey
   st: boolean
   sv: boolean
+  normal: boolean
   exterior: ExteriorFilter
   category: CategoryKey | null
   weapon: string | null
@@ -51,153 +44,88 @@ export const FLOAT_FILTER_MAX = FLOAT_MAX
 
 export const PRICE_FILTER_MAX = 200000 // TRY
 
+const PRICE_PRESETS: { min: number; max: number }[] = [
+  { min: 0, max: 500 },
+  { min: 500, max: 2500 },
+  { min: 2500, max: 12000 },
+  { min: 12000, max: PRICE_FILTER_MAX },
+]
+
 export function FilterSidebar({
   filters,
-  listedItems = [],
   onChange,
   onReset,
 }: {
   filters: Filters
-  listedItems?: Pick<Skin, "type" | "title" | "marketHashName">[]
+  search?: string
+  onSearch?: (value: string) => void
   onChange: (filters: Filters) => void
   onReset?: () => void
 }) {
   const { t } = useI18n()
+  useCurrency()
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch })
-  const listedWeapons = filters.category
-    ? getListedWeaponsInCategory(filters.category, listedItems)
-    : []
+  const presetLabel = (min: number, max: number) => {
+    if (min <= 0) return `< ${formatCompactPrice(max)}`
+    if (max >= PRICE_FILTER_MAX) return `${formatCompactPrice(min)}+`
+    return `${formatCompactPrice(min)}–${formatCompactPrice(max)}`
+  }
 
   return (
-    <div className="space-y-6">
-      <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-foreground">
-        <SlidersHorizontal className="h-4 w-4 text-primary" />
-        {t("filter.title")}
-      </h3>
-
-
-      {/* Price range filter */}
-      <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          {t("filter.categories")}
-        </Label>
-        <div className="grid grid-cols-3 gap-2">
-          {CATEGORIES.map((c) => {
-            const active = filters.category === c.key
-            return (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() => set({ category: active ? null : c.key, weapon: null })}
-                aria-pressed={active}
-                title={t(`category.${c.key}`)}
-                className={cn(
-                  "group flex flex-col items-center gap-1 rounded-lg border p-2 transition-colors",
-                  active
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-input hover:border-primary/50",
-                )}
-              >
-                <span className="flex h-8 w-8 items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={c.icon || "/placeholder.svg"}
-                    alt={t(`category.${c.key}`)}
-                    className={cn(
-                      "max-h-full max-w-full object-contain transition-opacity",
-                      active ? "opacity-100" : "opacity-70 group-hover:opacity-100",
-                    )}
-                  />
-                </span>
-                <span
-                  className={cn(
-                    "text-[9px] font-semibold leading-tight",
-                    active ? "text-primary" : "text-muted-foreground",
-                  )}
-                >
-                  {t(`category.${c.key}`)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        {filters.category && listedWeapons.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {listedWeapons.map((w) => {
-              const active = filters.weapon === w
-              return (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => set({ weapon: active ? null : w })}
-                  aria-pressed={active}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                    active
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-input text-muted-foreground hover:border-primary/50 hover:text-foreground",
-                  )}
-                >
-                  {w}
-                </button>
-              )
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Price range filter — below categories */}
-      <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          {t("filter.priceRange")}
-        </Label>
-        <div className="flex items-center gap-1.5">
-          <div className="relative flex-1">
-            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">₺</span>
-            <Input
-              type="number"
-              min={0}
-              max={filters.priceMax}
-              value={filters.priceMin || ""}
-              onChange={e => {
-                const v = parseInt(e.target.value) || 0
-                set({ priceMin: Math.min(v, filters.priceMax) })
-              }}
-              placeholder="Min"
-              className="h-7 border-border bg-input pl-5 text-[11px] text-foreground"
-            />
-          </div>
-          <span className="text-[10px] text-muted-foreground">–</span>
-          <div className="relative flex-1">
-            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">₺</span>
-            <Input
-              type="number"
-              min={filters.priceMin}
-              max={PRICE_FILTER_MAX}
-              value={filters.priceMax >= PRICE_FILTER_MAX ? "" : filters.priceMax}
-              onChange={e => {
-                const v = parseInt(e.target.value)
-                set({ priceMax: isNaN(v) ? PRICE_FILTER_MAX : Math.max(v, filters.priceMin) })
-              }}
-              placeholder="Max"
-              className="h-7 border-border bg-input pl-5 text-[11px] text-foreground"
-            />
-          </div>
-        </div>
+    <div className="space-y-5">
+      <div className="space-y-3">
+        <Label className="text-xs font-semibold text-[#EEF0F7]">{t("filter.priceRange")}</Label>
         <Slider
           min={0}
           max={PRICE_FILTER_MAX}
           step={500}
-          value={[filters.priceMin, filters.priceMax]}
+          value={[filters.priceMin, Math.min(filters.priceMax, PRICE_FILTER_MAX)]}
           onValueChange={([min, max]) => set({ priceMin: min, priceMax: max })}
-          className="mt-1"
+          className="[&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:border-brand"
         />
-        {(filters.priceMin > 0 || filters.priceMax < PRICE_FILTER_MAX) && (
-          <p className="text-[10px] text-muted-foreground">
-            ₺{filters.priceMin.toLocaleString("tr-TR")} – {filters.priceMax >= PRICE_FILTER_MAX ? "₺200.000+" : "₺" + filters.priceMax.toLocaleString("tr-TR")}
-          </p>
-        )}
+        <div className="grid grid-cols-2 gap-2">
+          <PriceField
+            label={t("filter.from")}
+            value={filters.priceMin || null}
+            placeholder="0"
+            emptyValue={0}
+            onChange={(value) => set({ priceMin: Math.min(value, filters.priceMax) })}
+          />
+          <PriceField
+            label={t("filter.to")}
+            value={filters.priceMax >= PRICE_FILTER_MAX ? null : filters.priceMax}
+            placeholder="∞"
+            emptyValue={PRICE_FILTER_MAX}
+            onChange={(value) => set({ priceMax: Math.max(value, filters.priceMin) })}
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {PRICE_PRESETS.map((preset) => {
+            const active = filters.priceMin === preset.min && filters.priceMax === preset.max
+            return (
+              <button
+                key={`${preset.min}-${preset.max}`}
+                type="button"
+                aria-pressed={active}
+                onClick={() =>
+                  set(
+                    active
+                      ? { priceMin: 0, priceMax: PRICE_FILTER_MAX }
+                      : { priceMin: preset.min, priceMax: preset.max },
+                  )
+                }
+                className={cn(
+                  "rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
+                  active
+                    ? "border-brand bg-brand/15 text-brand"
+                    : "border-border bg-input text-[#B4BAD0] hover:border-brand/40 hover:text-[#EEF0F7]",
+                )}
+              >
+                {presetLabel(preset.min, preset.max)}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       <FloatRangeFilter
@@ -209,11 +137,36 @@ export function FilterSidebar({
         maxLabel={t("filter.floatMax")}
       />
 
+      <div className="space-y-3">
+        <Label className="text-xs font-semibold text-[#EEF0F7]">{t("filter.special")}</Label>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+          <CheckRow
+            id="filter-st"
+            checked={filters.st}
+            onChange={(v) => set({ st: v })}
+            color="stattrak"
+            label="StatTrak™"
+          />
+          <CheckRow
+            id="filter-sv"
+            checked={filters.sv}
+            onChange={(v) => set({ sv: v })}
+            color="souvenir"
+            label="Souvenir"
+          />
+          <CheckRow
+            id="filter-normal"
+            checked={filters.normal}
+            onChange={(v) => set({ normal: v })}
+            color="normal"
+            label={t("filter.normal")}
+          />
+        </div>
+      </div>
+
       <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          {t("filter.rarity")}
-        </Label>
-        <div className="flex flex-col gap-1.5">
+        <Label className="text-xs font-semibold text-[#EEF0F7]">{t("filter.rarity")}</Label>
+        <div className="grid grid-cols-2 gap-1.5">
           {RARITIES.map((r) => {
             const active = filters.rarity === r.key
             return (
@@ -223,19 +176,14 @@ export function FilterSidebar({
                 onClick={() => set({ rarity: active ? null : r.key })}
                 aria-pressed={active}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-md border px-2.5 py-1.5 text-left text-xs font-semibold transition-colors",
+                  "flex min-h-8 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-[13px] font-semibold transition-colors",
                   active
-                    ? "border-transparent text-white"
-                    : "border-border bg-input text-muted-foreground hover:text-foreground",
+                    ? "border-brand/50 bg-brand/10 text-[#B4BAD0]"
+                    : "border-transparent text-[#B4BAD0] hover:bg-white/5",
                 )}
-                style={
-                  active
-                    ? { backgroundColor: r.color, borderColor: r.color }
-                    : undefined
-                }
               >
                 <span
-                  className="h-3 w-3 shrink-0 rounded-full ring-1 ring-inset ring-black/20"
+                  className="h-3.5 w-3.5 shrink-0 rounded-[4px] ring-1 ring-inset ring-black/25"
                   style={{ backgroundColor: r.color }}
                   aria-hidden="true"
                 />
@@ -246,56 +194,48 @@ export function FilterSidebar({
         </div>
       </div>
 
-      <div className="space-y-3">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          {t("filter.attributes")}
-        </Label>
-        <CheckRow
-          id="filter-st"
-          checked={filters.st}
-          onChange={(v) => set({ st: v })}
-          color="stattrak"
-          label={t("filter.stattrak")}
-        />
-        <CheckRow
-          id="filter-sv"
-          checked={filters.sv}
-          onChange={(v) => set({ sv: v })}
-          color="souvenir"
-          label={t("filter.souvenir")}
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          {t("filter.exteriorQuality")}
-        </Label>
-        <Select value={filters.exterior} onValueChange={(v) => set({ exterior: v as ExteriorFilter })}>
-          <SelectTrigger className="border-border bg-input text-foreground">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="border-border bg-card">
-            <SelectItem value="all">{t("filter.exterior.all")}</SelectItem>
-            <SelectItem value="FN">{t("exterior.FN.full")}</SelectItem>
-            <SelectItem value="MW">{t("exterior.MW.full")}</SelectItem>
-            <SelectItem value="FT">{t("exterior.FT.full")}</SelectItem>
-            <SelectItem value="WW">{t("exterior.WW.full")}</SelectItem>
-            <SelectItem value="BS">{t("exterior.BS.full")}</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
       {/* Reset button at bottom */}
       {onReset && (
         <button
           onClick={onReset}
-          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 py-1.5 text-[11px] font-semibold text-destructive transition-colors hover:bg-destructive/20"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#232839] text-sm font-semibold text-[#EEF0F7]"
         >
           <RotateCcw className="h-3 w-3" />
           {t("filter.reset")}
         </button>
       )}
     </div>
+  )
+}
+
+function PriceField({
+  label,
+  value,
+  placeholder,
+  emptyValue,
+  onChange,
+}: {
+  label: string
+  value: number | null
+  placeholder: string
+  emptyValue: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[13px] text-[#B4BAD0]">{label}</span>
+      <Input
+        type="number"
+        min={0}
+        value={value ?? ""}
+        placeholder={placeholder}
+        onChange={(e) => {
+          const next = parseInt(e.target.value, 10)
+          onChange(Number.isFinite(next) ? Math.max(0, next) : emptyValue)
+        }}
+        className="h-9 border-border bg-input text-sm text-foreground"
+      />
+    </label>
   )
 }
 
@@ -309,22 +249,31 @@ function CheckRow({
   id: string
   checked: boolean
   onChange: (v: boolean) => void
-  color: "stattrak" | "souvenir"
+  color: "stattrak" | "souvenir" | "normal"
   label: string
 }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-2">
       <Checkbox
         id={id}
         checked={checked}
         onCheckedChange={(v) => onChange(Boolean(v))}
         className={cn(
           "border-border data-[state=checked]:border-transparent data-[state=checked]:text-black",
-          color === "stattrak" && "data-[state=checked]:bg-stattrak",
-          color === "souvenir" && "data-[state=checked]:bg-souvenir",
+          color === "stattrak" && "data-[state=checked]:bg-[#cf6a32]",
+          color === "souvenir" && "data-[state=checked]:bg-[#e4ae39]",
+          color === "normal" && "data-[state=checked]:bg-foreground",
         )}
       />
-      <Label htmlFor={id} className="cursor-pointer text-sm font-semibold text-foreground">
+      <Label
+        htmlFor={id}
+        className={cn(
+          "cursor-pointer text-sm font-semibold",
+          color === "stattrak" && "text-[#cf6a32]",
+          color === "souvenir" && "text-[#e4ae39]",
+          color === "normal" && "text-foreground",
+        )}
+      >
         {label}
       </Label>
     </div>

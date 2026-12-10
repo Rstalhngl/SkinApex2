@@ -1,3 +1,5 @@
+import { formatTryAmount } from "@/lib/display-fx"
+
 export type Exterior = "FN" | "MW" | "FT" | "WW" | "BS"
 
 export type Rarity = "industrial" | "milspec" | "restricted" | "classified" | "covert" | "contraband"
@@ -39,11 +41,14 @@ export interface Skin {
   img: string
   stickers: { name: string; img: string }[]
   hasFloat?: boolean
+  /** Measured wear from the listing. Absent when the shown float is only an exterior midpoint. */
+  storedFloat?: number
   marketHashName?: string
   patternSeed?: number  // 0-999 kalıp şablonu numarası
   phase?: string        // Doppler phase (e.g. "Phase 1", "Ruby", "Sapphire")
   listingId?: string    // real marketplace listing id
   sellerId?: string     // Steam ID of listing owner
+  sellerName?: string
 }
 
 export const CURRENT_USER = {
@@ -426,7 +431,7 @@ export const liveSalesPool: { item: string; action: SaleAction; price: string }[
   { item: "USP-S | Kill Confirmed", action: "traded", price: "₺3.606" },
 ]
 
-// Live USD → TRY rate — used at LOAD TIME to convert API prices to TRY
+// Live USD → TRY rate — used at LOAD TIME to convert API prices to TRY.
 // After conversion, prices are stored as TRY. Rate also used for Steam reference.
 let _usdToTry = 45.96
 
@@ -438,13 +443,9 @@ export function getUsdToTry(): number {
   return _usdToTry
 }
 
-/** Format a TRY value for display */
+/** Format a TRY amount in the visitor's selected display currency. */
 export function formatPrice(tryValue: number) {
-  return new Intl.NumberFormat("tr-TR", {
-    style: "currency",
-    currency: "TRY",
-    maximumFractionDigits: 0,
-  }).format(Math.round(tryValue))
+  return formatTryAmount(tryValue)
 }
 
 /** Raw USD price for Steam reference display */

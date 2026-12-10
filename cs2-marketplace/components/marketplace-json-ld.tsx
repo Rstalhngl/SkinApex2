@@ -16,7 +16,7 @@ export async function MarketplaceJsonLd() {
     const skin = listingToSkin(listing)
     const img =
       listing.img?.startsWith("http") ? listing.img
-        : skin.image?.startsWith("http") ? skin.image
+        : skin.img?.startsWith("http") ? skin.img
           : `${siteUrl}/placeholder.svg`
     return {
       "@type": "ListItem",

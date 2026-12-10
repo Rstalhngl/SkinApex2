@@ -60,6 +60,46 @@ export async function writeListingsStore(store: ListingsStore): Promise<void> {
   return withStoreLock("listings", async () => writeListingsStoreJson(store))
 }
 
+/** Copy inspect links from an inventory fetch onto that seller's listings that lack one. */
+export async function backfillListingInspectLinks(
+  sellerId: string,
+  links: ReadonlyMap<string, string>,
+): Promise<number> {
+  if (!sellerId || links.size === 0) return 0
+  const apply = (store: ListingsStore) => {
+    const changed: Listing[] = []
+    const listings = store.listings.map((listing) => {
+      if (listing.sellerId !== sellerId || listing.inspectLink) return listing
+      const link = links.get(listing.assetId)
+      if (!link) return listing
+      const next = { ...listing, inspectLink: link }
+      changed.push(next)
+      return next
+    })
+    return { listings, changed }
+  }
+
+  if (isDbEnabled()) {
+    const store = await readListingsStorePg()
+    const { changed } = apply(store)
+    for (const listing of changed) {
+      await query(
+        `UPDATE listings SET payload = $2::jsonb WHERE id = $1`,
+        [listing.id, JSON.stringify(listing)],
+      )
+    }
+    return changed.length
+  }
+
+  return withStoreLock("listings", async () => {
+    const store = await readListingsStoreJson()
+    const { listings, changed } = apply(store)
+    if (changed.length === 0) return 0
+    await writeListingsStoreJson({ ...store, listings })
+    return changed.length
+  })
+}
+
 export async function appendListingToStore(listing: Listing, nextId: number): Promise<void> {
   if (isDbEnabled()) {
     await setCounter("listing_id", nextId)
