@@ -298,6 +298,19 @@ test("listing ownership uses a snapshot or a stored listing without calling Stea
   assert.equal(fetched.source, "steam")
 })
 
+test("steam community requests use the user-agent Steam accepts from Node", async () => {
+  const inventory = await import(pathToFileURL(join(root, "lib/steam-community-inventory.ts")).href)
+  const headers = inventory.steamCommunityRequestHeaders("76561198000000000")
+  assert.equal(headers["User-Agent"], "curl/8.5.0")
+  assert.equal(headers["Accept-Language"], "*")
+  assert.equal(headers.Accept.includes("application/json"), true)
+  assert.equal(JSON.stringify(headers).includes("Chrome"), false)
+  assert.equal(JSON.stringify(headers).includes("en-US"), false)
+  assert.equal("Cookie" in headers, false)
+  const gateSource = readFileSync(join(root, "lib/steam-inventory-gate.ts"), "utf8")
+  assert.match(gateSource, /STEAM_PAGE_INTERVAL_MS = 1_000/)
+})
+
 test("steam inventory backoff waits on 429 and honors Retry-After", async () => {
   const gate = await import(pathToFileURL(join(root, "lib/steam-inventory-gate.ts")).href)
   assert.equal(gate.parseRetryAfterMs("120", 0), 120_000)

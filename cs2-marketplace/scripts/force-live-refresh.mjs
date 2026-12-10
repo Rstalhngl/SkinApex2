@@ -5,6 +5,7 @@
  * itself goes through the shared rate-limit queue.
  *
  *   pnpm inspect:refresh
+ *   pnpm inspect:refresh --reset-gate
  *   pnpm inspect:refresh <steamId64>
  */
 import { loadEnvFiles, readStoredListings, readStoredSnapshots, writeStoredSnapshot } from "./data-store.mjs"
@@ -20,10 +21,18 @@ function safeMessage(value) {
 }
 
 await loadEnvFiles()
+process.env.STEAM_INVENTORY_TRACE = "1"
 if (!process.env.DATABASE_URL?.trim()) {
   console.log("DATABASE_URL is not set. Using the JSON files in data/.")
 }
-const { fetchSteamInventoryPage, getSteamInventoryRateLimitRemainingMs } = await import("../lib/steam-community-inventory.ts")
+const { fetchSteamInventoryPage, getSteamInventoryRateLimitRemainingMs, resetSteamInventoryGate } = await import("../lib/steam-community-inventory.ts")
+const gateBefore = getSteamInventoryRateLimitRemainingMs()
+if (process.argv.includes("--reset-gate")) {
+  resetSteamInventoryGate()
+  console.log(`rate-limit gate reset. It is stored only in this process's memory, not in a file or the database. Remaining before reset: ${gateBefore}ms. After reset: 0ms. A new process already starts at 0ms, so a cooldown cannot survive until the next pnpm inspect:refresh.`)
+} else {
+  console.log(`rate-limit gate remaining ${gateBefore}ms. Storage: this process's memory only. No file and no database row. A new process starts at 0ms.`)
+}
 const { applySteamInspectToSnapshotItems, snapshotHasInspectPayload } = await import("../lib/inspect-backfill.ts")
 
 const explicit = process.argv.slice(2).filter((arg) => !arg.startsWith("--"))

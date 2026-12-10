@@ -19,15 +19,59 @@ const CURL_MAX_TIME_SEC = "8"
 const CURL_KILL_MS = 10_000
 
 /**
- * steamcommunity.com answers a normal browser immediately and returns 429
- * for the old "Valve/Steam HTTP Client" agent. Marketplaces use a browser agent.
+ * Node's fetch is rejected with HTTP 429 and body `null` (no Retry-After) when
+ * the User-Agent is a browser string or Accept-Language is `en-US,en;q=0.9`.
+ * The same URL with User-Agent `curl/8.5.0` and Accept-Language `*` returns 200.
+ * A plain curl with no extra headers does too. No cookie is required.
  */
-const BROWSER_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+export const STEAM_COMMUNITY_USER_AGENT = "curl/8.5.0"
 
-/** Remaining global Steam cooldown after a 429 or 5xx. */
+export function steamCommunityRequestHeaders(steamId: string): Record<string, string> {
+  return {
+    "User-Agent": STEAM_COMMUNITY_USER_AGENT,
+    Accept: "application/json, text/javascript, */*; q=0.01",
+    "Accept-Language": "*",
+    Referer: `https://steamcommunity.com/profiles/${steamId}/inventory`,
+  }
+}
+
+/** Remaining global Steam cooldown. This value lives in this process only. */
 export function getSteamInventoryRateLimitRemainingMs(): number {
   return steamInventoryLimiter.remainingMs()
+}
+
+/** Clears the in-memory cooldown, success cache, and per-seller timer. */
+export function resetSteamInventoryGate(): void {
+  steamInventoryLimiter.reset()
+}
+
+function maskSteamId(value: string): string {
+  return value.replace(/\b7656\d{10,}\b/g, (id) => `${id.slice(0, 4)}…${id.slice(-4)}`)
+}
+
+function rateLimitHeaderLines(lines: readonly string[]): string[] {
+  return lines.filter((line) => /^(retry-after|x-rate|ratelimit|x-ratelimit|rate-limit)/i.test(line.trim()))
+}
+
+function traceSteamExchange(details: {
+  url: string
+  userAgent: string
+  acceptLanguage: string
+  status: number | string
+  retryAfter: string | null | undefined
+  headerLines: readonly string[]
+  body: string
+}): void {
+  if (process.env.STEAM_INVENTORY_TRACE !== "1") return
+  const url = new URL(details.url)
+  url.searchParams.delete("key")
+  const query = [...url.searchParams.entries()].map(([key, value]) => `${key}=${value}`).join("&")
+  const rateLines = rateLimitHeaderLines(details.headerLines.map((line) => maskSteamId(line)))
+  console.log(`steam request ${maskSteamId(`${url.origin}${url.pathname}`)}?${maskSteamId(query)}`)
+  console.log(`request user-agent=${details.userAgent} accept-language=${details.acceptLanguage} cookie=(none sent)`)
+  console.log(`status ${details.status} retry-after ${details.retryAfter?.trim() || "(none)"}`)
+  console.log(`rate-limit headers ${rateLines.length ? rateLines.join(" | ") : "(none)"}`)
+  console.log(`body ${JSON.stringify(maskSteamId(details.body.slice(0, 200)))}`)
 }
 
 function decodeBody(buffer: Buffer, encoding: string): string {
@@ -135,11 +179,11 @@ async function curlInventoryOnce(url: string, steamId: string): Promise<SteamInv
         "-w",
         "\n%{http_code}",
         "-H",
-        `User-Agent: ${BROWSER_UA}`,
+        `User-Agent: ${STEAM_COMMUNITY_USER_AGENT}`,
         "-H",
         "Accept: application/json, text/javascript, */*; q=0.01",
         "-H",
-        "Accept-Language: en-US,en;q=0.9",
+        "Accept-Language: *",
         "-H",
         `Referer: https://steamcommunity.com/profiles/${steamId}/inventory`,
         url,
@@ -147,11 +191,21 @@ async function curlInventoryOnce(url: string, steamId: string): Promise<SteamInv
       { maxBuffer: 32 * 1024 * 1024, timeout: CURL_KILL_MS },
     )
     const headerText = await fs.readFile(headerPath, "utf8").catch(() => "")
-    const retryAfter = parseRetryAfterMs(headerText.match(/^retry-after:\s*(.+)$/im)?.[1])
+    const retryAfterHeader = headerText.match(/^retry-after:\s*(.+)$/im)?.[1]
+    const retryAfter = parseRetryAfterMs(retryAfterHeader)
     const lines = stdout.trimEnd().split("\n")
     const statusLine = lines.pop() ?? ""
     const httpCode = Number.parseInt(statusLine, 10)
     const body = lines.join("\n")
+    traceSteamExchange({
+      url,
+      userAgent: STEAM_COMMUNITY_USER_AGENT,
+      acceptLanguage: "*",
+      status: Number.isFinite(httpCode) ? httpCode : statusLine,
+      retryAfter: retryAfterHeader,
+      headerLines: headerText.split(/\r?\n/),
+      body,
+    })
     if (httpCode === 403 || httpCode === 401) throw new Error("private")
     if (httpCode === 429 || httpCode >= 500) throw new SteamRetryableError(httpCode, retryAfter)
     if (httpCode < 200 || httpCode >= 300) throw new Error(`steam_${httpCode}`)
@@ -197,16 +251,28 @@ async function fetchInventoryJsonViaWebApi(
     language: "english",
   })
   if (startAssetId) params.set("start_assetid", startAssetId)
-  const res = await fetch(
-    `https://api.steampowered.com/IEconService/GetInventoryItemsWithDescriptions/v1/?${params}`,
-    { cache: "no-store", signal: AbortSignal.timeout(STEAM_FETCH_MS) },
-  )
+  const webUrl = `https://api.steampowered.com/IEconService/GetInventoryItemsWithDescriptions/v1/?${params}`
+  const res = await fetch(webUrl, {
+    headers: { "User-Agent": STEAM_COMMUNITY_USER_AGENT, Accept: "application/json", "Accept-Language": "*" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(STEAM_FETCH_MS),
+  })
+  const webBody = await res.text()
+  traceSteamExchange({
+    url: webUrl,
+    userAgent: STEAM_COMMUNITY_USER_AGENT,
+    acceptLanguage: "*",
+    status: res.status,
+    retryAfter: res.headers.get("retry-after"),
+    headerLines: [...res.headers.entries()].map(([key, value]) => `${key}: ${value}`),
+    body: webBody,
+  })
   if (res.status === 403 || res.status === 401) throw new Error("private")
   if (res.status === 429 || res.status >= 500) {
     throw new SteamRetryableError(res.status, parseRetryAfterMs(res.headers.get("retry-after")))
   }
   if (!res.ok) throw new Error(`steam_${res.status}`)
-  const body = (await res.json()) as { response?: SteamInventoryPageRaw & { success?: boolean | number } }
+  const body = JSON.parse(webBody) as { response?: SteamInventoryPageRaw & { success?: boolean | number } }
   const data = body.response
   if (!data || data.success === false) throw new Error("private")
   if (!Array.isArray(data.assets) && !Array.isArray(data.descriptions)) {
@@ -231,12 +297,7 @@ async function loadInventoryOnce(
     if (msg === "private") throw e
   }
 
-  const headers = {
-    "User-Agent": BROWSER_UA,
-    Accept: "application/json, text/javascript, */*; q=0.01",
-    "Accept-Language": "en-US,en;q=0.9",
-    Referer: `https://steamcommunity.com/profiles/${steamId}/inventory`,
-  }
+  const headers = steamCommunityRequestHeaders(steamId)
 
   try {
     const res = await fetch(url, {
@@ -245,14 +306,23 @@ async function loadInventoryOnce(
       signal: AbortSignal.timeout(STEAM_FETCH_MS),
     })
 
-    if (res.status === 403 || res.status === 401) throw new Error("private")
-    const retryAfter = parseRetryAfterMs(res.headers.get("retry-after"))
-    if (res.status === 429 || res.status >= 500) throw new SteamRetryableError(res.status, retryAfter)
-    if (!res.ok) throw new Error(`steam_${res.status}`)
-
+    const retryAfterHeader = res.headers.get("retry-after")
+    const retryAfter = parseRetryAfterMs(retryAfterHeader)
     const buffer = Buffer.from(await res.arrayBuffer())
     const encoding = res.headers.get("content-encoding") || ""
     const jsonStr = decodeBody(buffer, encoding)
+    traceSteamExchange({
+      url,
+      userAgent: headers["User-Agent"],
+      acceptLanguage: headers["Accept-Language"],
+      status: res.status,
+      retryAfter: retryAfterHeader,
+      headerLines: [...res.headers.entries()].map(([key, value]) => `${key}: ${value}`),
+      body: jsonStr,
+    })
+    if (res.status === 403 || res.status === 401) throw new Error("private")
+    if (res.status === 429 || res.status >= 500) throw new SteamRetryableError(res.status, retryAfter)
+    if (!res.ok) throw new Error(`steam_${res.status}`)
     if (!jsonStr || jsonStr.trim() === "null") throw new SteamRetryableError(429, retryAfter)
     return parseInventoryJson(jsonStr)
   } catch (e: unknown) {
