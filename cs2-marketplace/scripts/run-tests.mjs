@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import test from "node:test"
 import assert from "node:assert/strict"
+import { createHmac } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -534,5 +535,170 @@ test("hero pool keeps expensive varied weapons and real prices", async () => {
     for (let i = 0; i < picks.length; i++) {
       assert.notEqual(picks[i], picks[(i + 1) % picks.length])
     }
+  }
+})
+
+test("nowpayments signature, credit once, and deposit limits", async () => {
+  const np = await import(pathToFileURL(join(root, "lib/nowpayments.ts")).href)
+  const settle = await import(pathToFileURL(join(root, "lib/deposit-settle.ts")).href)
+  const store = await import(pathToFileURL(join(root, "lib/deposits-store.ts")).href)
+
+  const body = {
+    payment_status: "finished",
+    order_id: "ord_test",
+    fee: { serviceFee: 1, currency: "btc" },
+  }
+  const sorted = JSON.stringify({
+    fee: { currency: "btc", serviceFee: 1 },
+    order_id: "ord_test",
+    payment_status: "finished",
+  })
+  const good = createHmac("sha512", "ipn-secret").update(sorted).digest("hex")
+  assert.equal(np.verifyNowpaymentsSignature(body, good, "ipn-secret"), true)
+  assert.equal(np.verifyNowpaymentsSignature(body, good, "other-secret"), false)
+  assert.equal(np.verifyNowpaymentsSignature({ ...body, order_id: "ord_tampered" }, good, "ipn-secret"), false)
+  assert.equal(np.verifyNowpaymentsSignature(body, null, "ipn-secret"), false)
+  assert.equal(np.verifyNowpaymentsSignature(body, "abcd", "ipn-secret"), false)
+
+  assert.equal(settle.validateDepositAmount(10, { minUsd: 5, maxUsd: 2000 }), "ok")
+  assert.equal(settle.validateDepositAmount(0, { minUsd: 5, maxUsd: 2000 }), "invalid")
+  assert.equal(settle.validateDepositAmount(10.555, { minUsd: 5, maxUsd: 2000 }), "invalid")
+  assert.equal(settle.validateDepositAmount(4, { minUsd: 5, maxUsd: 2000 }), "below_minimum")
+  assert.equal(settle.validateDepositAmount(6, { minUsd: 5, maxUsd: 2000, providerMinUsd: 8 }), "below_minimum")
+  assert.equal(settle.validateDepositAmount(2500, { minUsd: 5, maxUsd: 2000 }), "above_maximum")
+
+  const saved = {
+    NOWPAYMENTS_ENABLED: process.env.NOWPAYMENTS_ENABLED,
+    NOWPAYMENTS_API_KEY: process.env.NOWPAYMENTS_API_KEY,
+    NOWPAYMENTS_IPN_SECRET: process.env.NOWPAYMENTS_IPN_SECRET,
+    NOWPAYMENTS_SANDBOX: process.env.NOWPAYMENTS_SANDBOX,
+  }
+  try {
+    delete process.env.NOWPAYMENTS_ENABLED
+    delete process.env.NOWPAYMENTS_API_KEY
+    delete process.env.NOWPAYMENTS_IPN_SECRET
+    delete process.env.NOWPAYMENTS_SANDBOX
+    assert.equal(np.nowpaymentsConfig().ready, false)
+    assert.equal(np.nowpaymentsConfig().sandbox, true)
+    process.env.NOWPAYMENTS_ENABLED = "true"
+    assert.equal(np.nowpaymentsConfig().ready, false)
+    process.env.NOWPAYMENTS_API_KEY = "test-key"
+    process.env.NOWPAYMENTS_IPN_SECRET = "test-secret"
+    assert.equal(np.nowpaymentsConfig().ready, true)
+    assert.equal(np.nowpaymentsConfig().baseUrl, np.NOWPAYMENTS_SANDBOX_API)
+    process.env.NOWPAYMENTS_SANDBOX = "false"
+    assert.equal(np.nowpaymentsConfig().baseUrl, np.NOWPAYMENTS_PRODUCTION_API)
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value == null) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+
+  const fx = await import(pathToFileURL(join(root, "lib/fx-rate.ts")).href)
+  const display = await import(pathToFileURL(join(root, "lib/display-fx.ts")).href)
+  const money = await import(pathToFileURL(join(root, "lib/money.ts")).href)
+  const sampleRate = 45.96
+  const expectedTry = fx.walletTryFromUsd(10, 1 / sampleRate)
+  assert.equal(expectedTry, 459.6)
+
+  store.useMemoryDepositStore()
+  let credits = 0
+  let balance = 0
+  store.setDepositCreditForTests(async (_steamId, amountTry) => {
+    credits += 1
+    balance = money.roundMoney(balance + amountTry)
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  })
+  fx.setLiveFxForTests({ tryPerUsd: sampleRate })
+  try {
+    const row = await store.insertDeposit("76561198000000000", 10)
+    const finished = {
+      payment_id: "99",
+      payment_status: "finished",
+      pay_amount: 1,
+      actually_paid: 1,
+      price_amount: 10,
+      order_id: row.orderId,
+    }
+    const [first, second] = await Promise.all([
+      store.applyProviderPayment(row.orderId, finished),
+      store.applyProviderPayment(row.orderId, finished),
+    ])
+    const third = await store.applyProviderPayment(row.orderId, finished)
+    assert.equal(credits, 1)
+    const saved = [first, second, third].map((item) => item.deposit).find((item) => item?.credited)
+    assert.equal(saved.creditedAmount, expectedTry)
+    assert.equal(saved.creditedUsd, 10)
+    assert.equal(saved.fxRate, sampleRate)
+    assert.equal(balance, saved.creditedAmount)
+    assert.equal(display.formatTryAmount(balance, "TRY"), display.formatTryAmount(saved.creditedAmount, "TRY"))
+
+    fx.setLiveFxForTests(null)
+    const missing = await store.insertDeposit("76561198000000000", 10)
+    const missingResult = await store.applyProviderPayment(missing.orderId, {
+      ...finished,
+      payment_id: "missing-rate",
+      order_id: missing.orderId,
+    })
+    assert.equal(credits, 1)
+    assert.equal(missingResult.fxPending, true)
+    assert.equal(missingResult.deposit.credited, false)
+    assert.equal(missingResult.deposit.status, "needs_review")
+    assert.equal(missingResult.deposit.creditedUsd, 10)
+    assert.equal(missingResult.deposit.fxRate, null)
+
+    fx.setLiveFxForTests({ tryPerUsd: sampleRate, quotedAt: Date.now() - fx.FX_MAX_AGE_MS - 1000 })
+    const stale = await store.insertDeposit("76561198000000000", 10)
+    const staleResult = await store.applyProviderPayment(stale.orderId, {
+      ...finished,
+      payment_id: "stale-rate",
+      order_id: stale.orderId,
+    })
+    assert.equal(credits, 1)
+    assert.equal(staleResult.deposit.credited, false)
+    assert.equal(staleResult.deposit.fxPending, true)
+
+    fx.setLiveFxForTests({ tryPerUsd: sampleRate })
+    const retried = await store.settleFxPending(missing.id)
+    assert.equal(credits, 2)
+    assert.equal(retried.creditedAmount, expectedTry)
+    assert.equal(balance, money.roundMoney(expectedTry * 2))
+    assert.equal(display.formatTryAmount(balance, "TRY"), display.formatTryAmount(money.roundMoney(expectedTry * 2), "TRY"))
+
+    const partial = await store.insertDeposit("76561198000000000", 10)
+    const partialResult = await store.applyProviderPayment(partial.orderId, {
+      payment_id: "100",
+      payment_status: "partially_paid",
+      pay_amount: 1,
+      actually_paid: 0.4,
+      order_id: partial.orderId,
+    })
+    assert.equal(credits, 2)
+    assert.equal(partialResult.deposit.status, "needs_review")
+    assert.equal(partialResult.deposit.credited, false)
+
+    for (const status of ["failed", "expired"]) {
+      const other = await store.insertDeposit("76561198000000000", 10)
+      const result = await store.applyProviderPayment(other.orderId, {
+        payment_id: status,
+        payment_status: status,
+        order_id: other.orderId,
+      })
+      assert.equal(result.deposit.credited, false)
+      assert.equal(result.deposit.status, status)
+    }
+    assert.equal(credits, 2)
+
+    const refund = settle.planDepositUpdate(partialResult.deposit, { payment_status: "refunded" }, Date.now())
+    const creditedRow = { ...partialResult.deposit, credited: true, creditedAmount: 10, status: "finished" }
+    const refunded = settle.planDepositUpdate(creditedRow, { payment_status: "refunded" }, Date.now())
+    assert.equal(refund.creditUsd, null)
+    assert.equal(refunded.creditUsd, null)
+    assert.equal(refunded.next.status, "needs_review")
+    assert.equal(refunded.next.credited, true)
+  } finally {
+    store.setDepositCreditForTests(null)
+    fx.clearLiveFxForTests()
   }
 })

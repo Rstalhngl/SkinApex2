@@ -78,6 +78,39 @@ async function main() {
       cart_listing_ids JSONB NOT NULL DEFAULT '[]',
       wishlist_listing_ids JSONB NOT NULL DEFAULT '[]'
     );
+    CREATE TABLE IF NOT EXISTS deposits (
+      id TEXT PRIMARY KEY,
+      steam_id TEXT NOT NULL,
+      order_id TEXT NOT NULL UNIQUE,
+      provider TEXT NOT NULL,
+      provider_payment_id TEXT,
+      price_amount NUMERIC(12, 2) NOT NULL,
+      price_currency TEXT NOT NULL,
+      pay_currency TEXT,
+      pay_amount NUMERIC(24, 8),
+      actually_paid NUMERIC(24, 8),
+      status TEXT NOT NULL,
+      credited BOOLEAN NOT NULL DEFAULT FALSE,
+      credited_amount NUMERIC(12, 2),
+      credited_usd NUMERIC(12, 2),
+      fx_rate NUMERIC(24, 12),
+      fx_quoted_at BIGINT,
+      fx_pending BOOLEAN NOT NULL DEFAULT FALSE,
+      over_cap BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      raw_last_ipn JSONB
+    );
+    ALTER TABLE deposits ADD COLUMN IF NOT EXISTS credited_usd NUMERIC(12, 2);
+    ALTER TABLE deposits ADD COLUMN IF NOT EXISTS fx_rate NUMERIC(24, 12);
+    ALTER TABLE deposits ADD COLUMN IF NOT EXISTS fx_quoted_at BIGINT;
+    ALTER TABLE deposits ADD COLUMN IF NOT EXISTS fx_pending BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE deposits ADD COLUMN IF NOT EXISTS over_cap BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE INDEX IF NOT EXISTS idx_deposits_steam ON deposits (steam_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_deposits_status ON deposits (status, updated_at DESC);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_deposit_ref
+      ON wallet_transactions (ref_id)
+      WHERE type = 'deposit' AND ref_id IS NOT NULL;
   `)
 
   const listings = await readJson("listings.json")

@@ -1,5 +1,6 @@
 import { promises as fs } from "fs"
 import path from "path"
+import type { PoolClient } from "pg"
 import { withStoreLock } from "@/lib/data-lock"
 import { bumpCounter, isDbEnabled, query } from "@/lib/db"
 
@@ -397,4 +398,38 @@ export async function getWalletTransactions(steamId: string, limit = 20): Promis
   }
   const store = await readStoreJson()
   return store.transactions.filter((t) => t.steamId === steamId).slice(0, limit)
+}
+
+/** Shopping-balance credit inside the caller's transaction. Deposit id is the wallet ref. */
+export async function creditDepositedInTx(
+  client: PoolClient,
+  steamId: string,
+  amount: number,
+  refId: string,
+): Promise<number> {
+  if (!(amount > 0)) throw new Error("invalid_amount")
+  await client.query(
+    `INSERT INTO wallets (steam_id, balance, deposited_balance, withdrawable_balance)
+     VALUES ($1, 0, 0, 0) ON CONFLICT DO NOTHING`,
+    [steamId],
+  )
+  const locked = await client.query<{ balance: string }>(
+    `SELECT balance FROM wallets WHERE steam_id = $1 FOR UPDATE`,
+    [steamId],
+  )
+  const balance = Math.round((Number(locked.rows[0]?.balance ?? 0) + amount) * 100) / 100
+  await client.query(
+    `UPDATE wallets SET
+       balance = ROUND(balance + $2, 2),
+       deposited_balance = ROUND(deposited_balance + $2, 2)
+     WHERE steam_id = $1`,
+    [steamId, amount],
+  )
+  await client.query(
+    `INSERT INTO wallet_transactions
+      (id, steam_id, type, amount, balance_after, ref_id, note, created_at)
+     VALUES ($1, $2, 'deposit', $3, $4, $5, $6, $7)`,
+    [`tx-dep-${refId}`, steamId, amount, balance, refId, "USD crypto deposit", Date.now()],
+  )
+  return balance
 }
