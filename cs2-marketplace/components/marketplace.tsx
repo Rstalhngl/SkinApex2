@@ -27,6 +27,7 @@ import { ListingSortControl } from "@/components/listing-sort-control"
 import { SearchBarIcon, searchBarIconBoxClass } from "@/components/search-bar-icons"
 import { useTypedSearchPlaceholder } from "@/components/search-placeholder"
 import { useMarket } from "@/components/market-provider"
+import { scoreSearch } from "@/lib/search"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 
@@ -146,11 +147,23 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
   const visible = useMemo(() => {
     let list = [...allSkins]
 
-    const q = search.trim().toLowerCase()
+    const q = search.trim()
+    const scoreOf = new Map<Skin, number>()
     if (q) {
-      list = list.filter(
-        (s) => s.title.toLowerCase().includes(q) || s.type.toLowerCase().includes(q),
-      )
+      list = list.filter((s) => {
+        const score = scoreSearch(
+          q,
+          s.marketHashName,
+          s.type,
+          s.title,
+          s.isST ? "StatTrak" : "",
+          s.isSV ? "Souvenir" : "",
+          s.phase,
+        )
+        if (score <= 0) return false
+        scoreOf.set(s, score)
+        return true
+      })
     }
 
     if (myListingsOnly && steamProfile?.steamId) {
@@ -191,6 +204,8 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
       case "float-asc": list.sort((a, b) => a.float - b.float); break
       case "float-desc": list.sort((a, b) => b.float - a.float); break
     }
+
+    if (q) list.sort((a, b) => (scoreOf.get(b) ?? 0) - (scoreOf.get(a) ?? 0))
 
     return list
   }, [allSkins, filters, search, myListingsOnly, steamProfile?.steamId])

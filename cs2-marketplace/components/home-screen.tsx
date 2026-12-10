@@ -11,6 +11,7 @@ import { startSteamLogin } from "@/lib/steam-login"
 import { formatPrice, type Skin } from "@/lib/skins"
 import { skinFloorPrice, loadWeaponCatalog, type WeaponCatalogEntry } from "@/lib/weapon-catalog"
 import { collectHeroCandidates, heroSlidePicks, shuffleHeroPool, type HeroFeature } from "@/lib/hero-features"
+import { WishlistButton } from "@/components/wishlist-button"
 import { cn } from "@/lib/utils"
 
 const SLIDE_MS = 6000
@@ -24,7 +25,7 @@ const HERO_SLIDES = [
 
 type HeroAction = "browse" | "sell" | "login"
 
-const CARD = "flex min-h-[280px] w-[220px] shrink-0 flex-col rounded-[20px] border border-[#232839] bg-[#12151F] p-4"
+const CARD = "group relative flex min-h-[280px] w-[220px] shrink-0 flex-col rounded-[20px] border border-[#232839] bg-[#12151F] p-4"
 
 export function HomeScreen({
   listings,
@@ -279,8 +280,11 @@ export function HomeScreen({
               className={cn(CARD, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand")}
             >
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{skin.exterior}</p>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={skin.img} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={skin.img} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
+                {skin.listingId && <WishlistButton skin={skin} overlay />}
+              </div>
               <p className="truncate text-xs text-[#9AA1B5]">{skin.type}</p>
               <p className="truncate font-display text-base font-bold text-[#EEF0F7]">{skin.title}</p>
               <div className="mt-4 flex items-center justify-between gap-2">
@@ -487,7 +491,7 @@ function HeroArt({
   )
 
   return (
-    <div className="relative min-w-0 self-center overflow-hidden px-4 py-6 md:py-8">
+    <div className="relative min-w-0 self-center px-4 py-6 md:py-8">
       <style>{`
         @keyframes hero-bar { from { width: 0; } to { width: 100%; } }
         .hero-bar { width: 0; animation-name: hero-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
@@ -500,7 +504,7 @@ function HeroArt({
           .hero-bar, .hero-float { animation: none !important; }
         }
       `}</style>
-      <div data-hero-art className="relative mx-auto aspect-[560/420] w-full max-w-[480px] overflow-hidden" style={{ willChange: "transform" }}>
+      <div data-hero-art className="relative mx-auto aspect-[560/420] w-full max-w-[480px]">
         {from != null && (
           <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={slideMotion("out", dir, phase, 80)}>
             {canvas(slides[from])}
@@ -529,7 +533,7 @@ function HeroStage({
     : t("nav.refPrice", { price: formatPrice(item.price) })
 
   return (
-    <div className="absolute inset-0">
+    <div className="group absolute inset-0">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-[8%] bottom-[6%] h-[30%]"
@@ -549,20 +553,18 @@ function HeroStage({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        data-hero-glow
+        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square h-[72%] -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{
-          height: "min(460px, 90%)",
-          aspectRatio: "1 / 1",
           background: `radial-gradient(circle, color-mix(in srgb, ${item.glow} 45%, transparent) 0%, transparent 68%)`,
           filter: "blur(18px)",
         }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+        data-hero-ring
+        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square h-[72%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
         style={{
-          height: "min(460px, 90%)",
-          aspectRatio: "1 / 1",
           borderColor: `color-mix(in srgb, ${item.glow} 15%, transparent)`,
         }}
       />
@@ -593,6 +595,18 @@ function HeroStage({
           <span className="max-w-full truncate text-[15px] font-bold leading-5 text-foreground">{price}</span>
         </span>
       </button>
+      {item.listingId && (
+        <WishlistButton
+          overlay
+          className="right-3 top-3 z-30"
+          skin={{
+            listingId: item.listingId,
+            type: item.weapon,
+            title: item.name.includes(" | ") ? item.name.split(" | ").slice(1).join(" | ") : item.name,
+            price: item.price,
+          }}
+        />
+      )}
     </div>
   )
 }

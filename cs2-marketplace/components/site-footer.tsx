@@ -11,7 +11,8 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-[#232839] px-6 py-8 text-center text-xs text-[#9AA1B5]">
-      <div className="mx-auto mb-5 grid max-w-3xl gap-3 text-left sm:grid-cols-3 sm:text-center">
+      <div className="mx-auto flex w-full max-w-[1520px] flex-col items-center gap-4">
+      <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-center sm:gap-10">
         {!isLoggedIn && <p>{t("footer.trustSteam")}</p>}
         <p>{t("footer.trustDelivery")}</p>
         <p>
@@ -41,7 +42,8 @@ export function SiteFooter() {
           {t("footer.cookies")}
         </Link>
       </nav>
-      <p className="mt-4">© {new Date().getFullYear()} SkinApex</p>
+      <p>© {new Date().getFullYear()} SkinApex</p>
+      </div>
     </footer>
   )
 }

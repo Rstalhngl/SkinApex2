@@ -702,3 +702,75 @@ test("nowpayments signature, credit once, and deposit limits", async () => {
     fx.clearLiveFxForTests()
   }
 })
+
+test("search normalizer matches shorthand, prefixes, and StatTrak names", async () => {
+  const search = await import(pathToFileURL(join(root, "lib/search.ts")).href)
+  const ice = "StatTrak™ AK-47 | Ice Coaled"
+  const plain = "AK-47 | Ice Coaled"
+  const knife = "★ Butterfly Knife | Fade"
+  const awp = "AWP | Dragon Lore"
+  const m4s = "M4A1-S | Printstream"
+  const m4a4 = "M4A4 | Howl"
+  const usp = "USP-S | Kill Confirmed"
+  const deagle = "Desert Eagle | Blaze"
+  const kara = "★ Karambit | Doppler"
+  const gloves = "Sport Gloves | Hedge Maze"
+  const wraps = "Hand Wraps | Cobalt Skulls"
+  const akoben = "Galil AR | Akoben"
+
+  for (const query of ["ak47", "ak 47", "AK-47", "ak-47"]) {
+    assert.equal(search.matchesSearch(query, plain), true, query)
+    assert.equal(search.matchesSearch(query, ice), true, query)
+  }
+  assert.equal(search.matchesSearch("ice coaled ak", plain), true)
+  assert.equal(search.matchesSearch("coaled ice", ice), true)
+  assert.equal(search.matchesSearch("ak", akoben), false)
+  assert.equal(search.matchesSearch("butterfly fade", knife), true)
+  assert.equal(search.matchesSearch("bfk fade", knife), true)
+  assert.equal(search.matchesSearch("awp dragon", awp), true)
+  assert.equal(search.matchesSearch("m4a1s", m4s), true)
+  assert.equal(search.matchesSearch("m4a1s", m4a4), false)
+  assert.equal(search.matchesSearch("m4", m4s), true)
+  assert.equal(search.matchesSearch("m4", m4a4), true)
+  assert.equal(search.matchesSearch("m4a1", m4s), true)
+  assert.equal(search.matchesSearch("m4a1", m4a4), true)
+  assert.equal(search.matchesSearch("usp", usp), true)
+  assert.equal(search.matchesSearch("deagle", deagle), true)
+  assert.equal(search.matchesSearch("kara", kara), true)
+  assert.equal(search.matchesSearch("karambit", kara), true)
+  assert.equal(search.matchesSearch("gloves", gloves), true)
+  assert.equal(search.matchesSearch("gloves", wraps), true)
+  assert.equal(search.matchesSearch("st", ice), true)
+  assert.equal(search.matchesSearch("st", plain), false)
+  assert.equal(search.matchesSearch("stattrak ice", ice), true)
+  assert.equal(search.matchesSearch("souvenir dragon", "Souvenir AWP | Dragon Lore"), true)
+  assert.ok(search.scoreSearch("AK-47", "AK-47") > search.scoreSearch("AK-47", plain))
+  assert.ok(search.scoreSearch("AK-47", plain) > 0)
+
+  const suggestions = search.collectSearchSuggestions([
+    { id: "a", name: "AK-47 | Ice Coaled (Field-Tested)", type: "AK-47", price: 120, img: "/a.png" },
+    { id: "b", name: "AK-47 | Ice Coaled (Factory New)", type: "AK-47", price: 80, img: "/b.png" },
+    { id: "c", name: "AWP | Dragon Lore (Minimal Wear)", type: "AWP", price: 900, img: "/c.png" },
+  ], "ak47")
+  assert.equal(suggestions.length, 1)
+  assert.equal(suggestions[0].price, 80)
+  assert.equal(suggestions[0].name, "AK-47 | Ice Coaled")
+})
+
+test("wishlist add and remove are idempotent", async () => {
+  const wishlist = await import(pathToFileURL(join(root, "lib/wishlist.ts")).href)
+  const added = wishlist.addWishlistId([], "listing-1")
+  assert.deepEqual(added, ["listing-1"])
+  assert.equal(wishlist.addWishlistId(added, "listing-1"), added)
+  const both = wishlist.addWishlistId(added, "listing-2")
+  assert.deepEqual(both, ["listing-1", "listing-2"])
+  const removed = wishlist.removeWishlistId(both, "listing-1")
+  assert.deepEqual(removed, ["listing-2"])
+  assert.equal(wishlist.removeWishlistId(removed, "listing-1"), removed)
+  const toggled = wishlist.toggleWishlistId(removed, "listing-2")
+  assert.equal(toggled.added, false)
+  assert.deepEqual(toggled.ids, [])
+  const again = wishlist.toggleWishlistId(toggled.ids, "listing-2")
+  assert.equal(again.added, true)
+  assert.deepEqual(again.ids, ["listing-2"])
+})

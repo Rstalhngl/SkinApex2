@@ -42,6 +42,8 @@ import {
   removeCartListing,
 } from "@/lib/cart-resolver"
 import { clearCartStorage, loadCartFromStorage, saveCartToStorage } from "@/lib/cart-storage"
+import { startSteamLogin } from "@/lib/steam-login"
+import { toggleWishlistId, type WishlistTarget } from "@/lib/wishlist"
 
 export interface SteamProfile {
   steamId: string
@@ -67,7 +69,7 @@ interface MarketContextValue {
   addToCart: (skin: Skin) => void
   removeFromCart: (listingId: string) => void
   clearCart: () => void
-  toggleWishlist: (skin: Skin) => void
+  toggleWishlist: (skin: WishlistTarget) => void
   isInCart: (listingId?: string) => boolean
   isWished: (listingId?: string) => boolean
   deposit: (amount: number) => Promise<void>
@@ -102,6 +104,10 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   const cartPersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const cartServerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [wishlist, setWishlist] = useState<string[]>([])
+  const wishlistRef = useRef<string[]>([])
+  useEffect(() => {
+    wishlistRef.current = wishlist
+  }, [wishlist])
   const [wallet, setWallet] = useState(0)
   const [balanceHidden, setBalanceHidden] = useState(false)
   const [withdrawableBalance, setWithdrawableBalance] = useState(0)
@@ -383,6 +389,7 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   }, [isLoggedIn])
 
   const persistWishlist = useCallback(async (ids: string[]) => {
+    wishlistRef.current = ids
     setWishlist(ids)
     if (isLoggedIn) await patchUserData({ wishlistListingIds: ids })
   }, [isLoggedIn])
@@ -428,9 +435,9 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     [wishlist],
   )
 
-  const toggleWishlist = useCallback((skin: Skin) => {
+  const toggleWishlist = useCallback((skin: WishlistTarget) => {
     if (!isLoggedIn) {
-      toast.error(t("gate.title"), { description: t("gate.desc") })
+      startSteamLogin()
       return
     }
     if (!skin.listingId) return
@@ -438,16 +445,16 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
       toast.error(t("toast.ownListing"))
       return
     }
-    const removing = wishlist.includes(skin.listingId)
-    const next = removing
-      ? wishlist.filter((id) => id !== skin.listingId)
-      : [...wishlist, skin.listingId]
-    void persistWishlist(next)
-    if (!removing) {
-      toast.success(t("toast.addedToWishlist"), { description: `${skin.type} | ${skin.title}` })
-      pushActivity(`${skin.type} | ${skin.title}`, "wishlisted", formatPrice(skin.price))
+    const { ids, added } = toggleWishlistId(wishlistRef.current, skin.listingId)
+    void persistWishlist(ids)
+    const label = `${skin.type} | ${skin.title}`
+    if (added) {
+      toast.success(t("toast.addedToWishlist"), { description: label })
+      pushActivity(label, "wishlisted", formatPrice(skin.price))
+    } else {
+      toast.success(t("toast.removedFromWishlist"), { description: label })
     }
-  }, [wishlist, persistWishlist, t, steamProfile?.steamId, isLoggedIn])
+  }, [persistWishlist, t, steamProfile?.steamId, isLoggedIn])
 
   const deposit = useCallback(async (amount: number) => {
     if (!isLoggedIn) return

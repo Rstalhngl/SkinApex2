@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { ExternalLink, Handshake, Heart, Tag } from "lucide-react"
+import { ExternalLink, Handshake, Tag } from "lucide-react"
+import { WishlistButton } from "@/components/wishlist-button"
 import { Button } from "@/components/ui/button"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, isOwnListing, steamMarketUrl } from "@/lib/skins"
@@ -22,11 +23,10 @@ export function SkinCard({
   onSell?: (skin: Skin) => void
   onOffer?: (skin: Skin) => void
 }) {
-  const { addToCart, toggleWishlist, isWished, isInCart, listedSkins, steamProfile } = useMarket()
+  const { addToCart, isInCart, listedSkins, steamProfile } = useMarket()
   const { t } = useI18n()
   useCurrency()
   const marketTry = skin.marketHashName ? getMarketReferencePriceTry(skin.marketHashName) : null
-  const wished = isWished(skin.listingId)
   const inCart = isInCart(skin.listingId)
   const isOwned = skin.owner === "me"
   const isListed = listedSkins.includes(skin.id)
@@ -78,6 +78,7 @@ export function SkinCard({
 
       {/* Weapon image with wear overlay */}
       <div className="relative my-2.5 flex h-[120px] items-center justify-center">
+        {skin.listingId && <WishlistButton skin={skin} overlay />}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={skin.img || "/placeholder.svg"}
@@ -180,24 +181,12 @@ export function SkinCard({
             {isListed ? t("sell.delist") : t("sell.list")}
           </Button>
         ) : (
-          <div className="flex gap-1.5">
-            <Button
-              onClick={() => addToCart(skin)}
-              className="h-8 flex-1 bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              {inCart ? t("card.inCart") : t("card.addToCart")}
-            </Button>
-            <button
-              onClick={() => toggleWishlist(skin)}
-              aria-label={t("card.toggleWishlist")}
-              className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-md border bg-input transition-colors",
-                wished ? "border-favorite" : "border-border hover:border-favorite",
-              )}
-            >
-              <Heart className={cn("h-4 w-4", wished ? "fill-favorite text-favorite" : "text-muted-foreground")} />
-            </button>
-          </div>
+          <Button
+            onClick={() => addToCart(skin)}
+            className="h-8 w-full bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+          >
+            {inCart ? t("card.inCart") : t("card.addToCart")}
+          </Button>
         )}
         {!isOwned && !isMyListing && onOffer && (
           <button

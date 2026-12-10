@@ -28,6 +28,7 @@ import {
 import { getMarketReferencePriceTry } from "@/lib/cs2-api"
 import { isInspectLink } from "@/lib/inspect-link"
 import { WEAR_BANDS } from "@/lib/float-wear"
+import { WishlistButton } from "@/components/wishlist-button"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import {
@@ -229,7 +230,7 @@ export function ItemPage({ listingId }: { listingId: string }) {
                 {reference != null && (
                   <p className="mt-3 text-sm text-[#9AA1B5]">{t("card.marketPrice")} {formatPrice(reference)}</p>
                 )}
-                <div className="mt-6 flex flex-wrap gap-3">
+                <div className="mt-6 flex flex-wrap items-center gap-3">
                   {mine ? (
                     <>
                       <button type="button" disabled className="inline-flex min-h-11 cursor-not-allowed items-center rounded-[14px] border border-[#232839] px-5 text-sm font-semibold text-[#9AA1B5]">
@@ -249,6 +250,7 @@ export function ItemPage({ listingId }: { listingId: string }) {
                       </button>
                     </>
                   )}
+                  <WishlistButton skin={skin} />
                 </div>
 
                 <dl className="mt-8 grid grid-cols-[8rem_1fr] gap-y-3 text-sm">

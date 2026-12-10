@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { matchesSearch, scoreSearch } from "@/lib/search"
 import { toast } from "sonner"
 
 const STEAM_IMG_BASE = "https://community.akamai.steamstatic.com/economy/image/"
@@ -107,10 +108,10 @@ export function SellPage() {
   }, [steamProfile?.steamId])
 
   const visibleItems = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim()
     const list = items.filter((item) => {
       if (!q) return true
-      return item.name.toLowerCase().includes(q) || item.type.toLowerCase().includes(q)
+      return matchesSearch(q, item.name, item.type, item.marketHashName)
     })
     const priceOf = (item: InventoryItem) =>
       (item.marketHashName ? getMarketReferencePriceTry(item.marketHashName) : null) ?? -1
@@ -119,19 +120,28 @@ export function SellPage() {
       const diff = priceOf(a) - priceOf(b)
       return sort === "price-asc" ? diff : -diff
     })
+    if (q) {
+      list.sort((a, b) => scoreSearch(q, b.name, b.type, b.marketHashName) - scoreSearch(q, a.name, a.type, a.marketHashName))
+    }
     return list
   }, [items, query, sort])
 
   const visibleListings = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = query.trim()
     const list = listings.filter((listing) => {
       if (!q) return true
-      return listing.name.toLowerCase().includes(q) || listing.type.toLowerCase().includes(q)
+      return matchesSearch(q, listing.name, listing.type, listing.marketHashName, listing.stattrak ? "StatTrak" : "", listing.souvenir ? "Souvenir" : "")
     })
     list.sort((a, b) => {
       if (sort === "name") return skinTitle(a.name, a.type).localeCompare(skinTitle(b.name, b.type))
       return sort === "price-asc" ? a.priceTry - b.priceTry : b.priceTry - a.priceTry
     })
+    if (q) {
+      list.sort((a, b) =>
+        scoreSearch(q, b.name, b.type, b.marketHashName, b.stattrak ? "StatTrak" : "") -
+        scoreSearch(q, a.name, a.type, a.marketHashName, a.stattrak ? "StatTrak" : ""),
+      )
+    }
     return list
   }, [listings, query, sort])
 

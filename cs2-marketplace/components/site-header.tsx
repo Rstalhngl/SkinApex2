@@ -34,7 +34,17 @@ import { CURRENCIES } from "@/lib/currencies"
 import { apiFetch } from "@/lib/api-client"
 import { startSteamLogin } from "@/lib/steam-login"
 import { headerPanelClass, headerRowActiveClass, headerRowClass } from "@/components/header-panel"
+import { HeaderSearchField } from "@/components/header-search"
 import { cn } from "@/lib/utils"
+
+function navTabClass(active: boolean) {
+  return cn(
+    "inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold outline-none sm:px-2",
+    active
+      ? "text-brand hover:text-brand focus-visible:text-brand"
+      : "text-[#9AA1B5] hover:text-[#EEF0F7] focus-visible:text-[#EEF0F7]",
+  )
+}
 
 export function SiteHeader({
   onResetFilters,
@@ -178,24 +188,10 @@ export function SiteHeader({
           </span>
           <span className="hidden font-display text-xl font-bold tracking-tight text-[#EEF0F7] sm:inline">SkinApex</span>
         </button>
-        <Link
-          href="/market"
-          aria-current={marketOn ? "page" : undefined}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold sm:px-2",
-            marketOn ? "text-brand" : "text-[#EEF0F7]",
-          )}
-        >
+        <Link href="/market" aria-current={marketOn ? "page" : undefined} className={navTabClass(marketOn)}>
           {t("header.market")}
         </Link>
-        <Link
-          href="/sell"
-          aria-current={sellOn ? "page" : undefined}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold sm:px-2",
-            sellOn ? "text-brand" : "text-[#9AA1B5] hover:text-[#EEF0F7]",
-          )}
-        >
+        <Link href="/sell" aria-current={sellOn ? "page" : undefined} className={navTabClass(sellOn)}>
           {t("header.sell")}
         </Link>
           <button
@@ -206,25 +202,15 @@ export function SiteHeader({
           >
             <Search className="h-4 w-4" />
           </button>
-          <label className="relative mx-auto hidden h-11 min-w-0 flex-1 items-center md:flex">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#9AA1B5]" />
-            <input
-              value={search ?? headerQuery}
-              onChange={(event) => {
-                const value = event.target.value
-                setHeaderQuery(value)
-                onSearch?.(value)
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return
-                const value = event.currentTarget.value.trim()
-                router.push(value ? `/market?q=${encodeURIComponent(value)}` : "/market")
-              }}
-              placeholder={t("search.placeholder")}
-              aria-label={t("search.placeholder")}
-              className="h-11 w-full rounded-[14px] border border-[#232839] bg-[#12151F] pl-10 pr-3 text-sm text-[#EEF0F7] outline-none placeholder:text-[#9AA1B5]"
-            />
-          </label>
+          <HeaderSearchField
+            className="mx-auto hidden h-11 min-w-0 flex-1 md:flex"
+            value={search ?? headerQuery}
+            onValue={(value) => {
+              setHeaderQuery(value)
+              onSearch?.(value)
+            }}
+            onSubmit={submitSearch}
+          />
 
         <div className="ml-auto flex items-center gap-2">
           {!isLoggedIn && (
@@ -448,24 +434,19 @@ export function SiteHeader({
       {searchOpen && (
         <div className="fixed inset-0 z-[80] bg-[#0B0D14]/95 p-4 md:hidden">
           <form
-            className="mx-auto flex w-full max-w-lg items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const data = new FormData(event.currentTarget)
-              submitSearch(String(data.get("q") ?? ""))
-            }}
+            className="mx-auto flex w-full max-w-lg items-start gap-2"
+            onSubmit={(event) => event.preventDefault()}
           >
-            <label className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA1B5]" />
-              <input
-                name="q"
-                autoFocus
-                defaultValue={search ?? headerQuery}
-                placeholder={t("search.placeholder")}
-                aria-label={t("search.placeholder")}
-                className="h-11 w-full rounded-[14px] border border-[#232839] bg-[#12151F] pl-10 pr-3 text-sm text-[#EEF0F7] outline-none placeholder:text-[#9AA1B5] focus-visible:ring-2 focus-visible:ring-brand"
-              />
-            </label>
+            <HeaderSearchField
+              className="min-w-0 flex-1"
+              autoFocus
+              value={search ?? headerQuery}
+              onValue={(value) => {
+                setHeaderQuery(value)
+                onSearch?.(value)
+              }}
+              onSubmit={submitSearch}
+            />
             <button
               type="button"
               aria-label={t("header.closeSearch")}
