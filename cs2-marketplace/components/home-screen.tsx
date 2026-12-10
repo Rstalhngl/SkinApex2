@@ -29,12 +29,14 @@ export function HomeScreen({
   loading = false,
   onBrowse,
   onOpenListing,
+  onBuy,
   onSell,
 }: {
   listings: Skin[]
   loading?: boolean
   onBrowse: () => void
   onOpenListing: (skin: Skin) => void
+  onBuy: (skin: Skin) => void
   onSell: () => void
 }) {
   const { t } = useI18n()
@@ -262,7 +264,18 @@ export function HomeScreen({
         ) : (
         <div ref={rowRef} className="flex items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {featured.map((skin) => (
-            <article key={skin.listingId ?? skin.id} className={CARD}>
+            <article
+              key={skin.listingId ?? skin.id}
+              role="link"
+              tabIndex={0}
+              onClick={() => onOpenListing(skin)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return
+                event.preventDefault()
+                onOpenListing(skin)
+              }}
+              className={cn(CARD, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand")}
+            >
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{skin.exterior}</p>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={skin.img} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
@@ -272,7 +285,11 @@ export function HomeScreen({
                 <p className="text-sm font-bold text-brand">{formatPrice(skin.price)}</p>
                 <button
                   type="button"
-                  onClick={() => onOpenListing(skin)}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onBuy(skin)
+                  }}
+                  onKeyDown={(event) => event.stopPropagation()}
                   className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 text-sm font-bold text-[#0B0D14]"
                 >
                   {t("home.buy")}

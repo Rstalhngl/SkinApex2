@@ -19,6 +19,7 @@ import { useMarket } from "@/components/market-provider"
 import { formatPrice } from "@/lib/skins"
 import { getActiveListings, subscribeListings, syncListings, type Listing } from "@/lib/listings"
 import { listingToSkin } from "@/lib/listing-to-skin"
+import { headerPanelClass } from "@/components/header-panel"
 import { cn } from "@/lib/utils"
 import { LoginGate } from "@/components/login-gate"
 import { useI18n } from "@/lib/i18n"
@@ -62,12 +63,12 @@ export function WishlistSheet() {
           )}
         </button>
       </SheetTrigger>
-      <SheetContent className="flex w-full flex-col gap-0 border-border bg-card p-0 sm:max-w-md">
-        <SheetHeader className="border-b border-border px-5 py-4">
-          <SheetTitle className="flex items-center gap-2 text-foreground">
+      <SheetContent className={cn(headerPanelClass, "flex w-full flex-col gap-0 rounded-none p-0 sm:max-w-md")}>
+        <SheetHeader className="border-b border-[#232839] px-5 py-4">
+          <SheetTitle className="flex items-center gap-2 text-[#EEF0F7]">
             <Heart className="h-5 w-5 fill-favorite text-favorite" />
             {t("wishlist.title")}
-            <span className="text-sm font-normal text-muted-foreground">({wishedListings.length})</span>
+            <span className="text-sm font-normal text-[#9AA1B5]">({wishedListings.length})</span>
           </SheetTitle>
           <SheetDescription className="sr-only">{t("wishlist.savedDesc")}</SheetDescription>
         </SheetHeader>
@@ -86,8 +87,8 @@ export function WishlistSheet() {
           </div>
         ) : wishedListings.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-            <Heart className="h-10 w-10 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">{t("wishlist.empty")}</p>
+            <Heart className="h-10 w-10 text-[#9AA1B5]" />
+            <p className="text-sm text-[#9AA1B5]">{t("wishlist.empty")}</p>
             <Link
               href="/market"
               className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-5 text-sm font-bold text-[#0B0D14]"
@@ -97,10 +98,10 @@ export function WishlistSheet() {
           </div>
         ) : (
           <ScrollArea className="flex-1">
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-[#232839]">
               {wishedListings.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 px-5 py-3">
-                  <div className="flex h-14 w-16 shrink-0 items-center justify-center rounded-md bg-input">
+                  <div className="flex h-14 w-16 shrink-0 items-center justify-center rounded-[10px] bg-[#1A1F33]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.img || "/placeholder.svg"}
@@ -110,8 +111,8 @@ export function WishlistSheet() {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
-                    <span className="font-bold text-success">{formatPrice(item.priceTry)}</span>
+                    <p className="truncate text-sm font-semibold text-[#EEF0F7]">{item.name}</p>
+                    <span className="font-bold text-brand">{formatPrice(item.priceTry)}</span>
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <Button
@@ -135,7 +136,7 @@ export function WishlistSheet() {
                         owner: "other",
                         stickers: [],
                       })}
-                      className="h-7 bg-primary px-2 text-[11px] font-bold uppercase text-primary-foreground hover:bg-primary/90"
+                      className="h-7 rounded-[10px] bg-brand px-2 text-[11px] font-bold uppercase text-[#0B0D14] hover:bg-brand/90 focus-visible:border-brand focus-visible:ring-brand"
                     >
                       {t("wishlist.add")}
                     </Button>
@@ -161,7 +162,7 @@ export function WishlistSheet() {
                         owner: "other",
                         stickers: [],
                       })}
-                      className="h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                      className="h-7 px-2 text-[11px] text-[#9AA1B5] hover:bg-[#1A1F33] hover:text-destructive focus-visible:border-brand focus-visible:ring-brand"
                     >
                       {t("wishlist.remove")}
                     </Button>
@@ -171,7 +172,7 @@ export function WishlistSheet() {
             </ul>
           </ScrollArea>
         )}
-        <SheetFooter className="border-t border-border px-5 py-4">
+        <SheetFooter className="border-t border-[#232839] px-5 py-4">
             <Button
               onClick={() => {
                 for (const item of wishedListings) addToCart(listingToSkin(item))
@@ -182,7 +183,7 @@ export function WishlistSheet() {
                 "min-h-11 w-full font-semibold disabled:opacity-100",
                 wishedListings.length === 0
                   ? "bg-[#232839] text-[#9AA1B5] hover:bg-[#232839]"
-                  : "bg-brand text-[#0B0D14] hover:bg-brand/90",
+                  : "bg-brand text-[#0B0D14] hover:bg-brand/90 focus-visible:border-brand focus-visible:ring-brand",
               )}
             >
               {t("cart.checkout")}

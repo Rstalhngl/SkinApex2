@@ -101,8 +101,10 @@ test("category nav sits under the header and filters by weapon", () => {
   for (const key of ["knife", "glove", "pistol", "rifle", "smg", "heavy", "agent", "sticker", "music"]) {
     assert.match(nav, new RegExp(`"${key}"`))
   }
-  assert.match(nav, /nav\.browse/)
-  assert.match(nav, /cursor-default/)
+  assert.doesNotMatch(nav, /nav\.browse"/)
+  assert.doesNotMatch(nav, /cursor-default/)
+  assert.match(nav, /nav\.browseAll/)
+  assert.match(nav, /"knife"/)
   assert.match(nav, /data-weapon-panel/)
   assert.match(nav, /data-weapon-types/)
   assert.match(nav, /WEAPONS_BY_CATEGORY/)

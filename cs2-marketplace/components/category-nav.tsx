@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
@@ -55,8 +56,10 @@ function finishKey(value: string): string {
     .trim()
 }
 
-function cheapestListingByFinish(listings: Listing[]): Map<string, number> {
-  const floors = new Map<string, number>()
+type FloorHit = { price: number; id: string }
+
+function cheapestListingByFinish(listings: Listing[]): Map<string, FloorHit> {
+  const floors = new Map<string, FloorHit>()
   for (const listing of listings) {
     const keys = new Set<string>()
     if (listing.marketHashName) keys.add(finishKey(listing.marketHashName))
@@ -65,17 +68,17 @@ function cheapestListingByFinish(listings: Listing[]): Map<string, number> {
     for (const key of keys) {
       if (!key) continue
       const current = floors.get(key)
-      if (current == null || listing.priceTry < current) floors.set(key, listing.priceTry)
+      if (current == null || listing.priceTry < current.price) floors.set(key, { price: listing.priceTry, id: listing.id })
     }
   }
   return floors
 }
 
-function listedFromPrice(weapon: string, skin: { pattern: string; phase?: string }, floors: Map<string, number>): number | null {
+function listedFromHit(weapon: string, skin: { pattern: string; phase?: string }, floors: Map<string, FloorHit>): FloorHit | null {
   const matches = skinMarketNames(weapon, skin)
     .map((name) => floors.get(finishKey(name)))
-    .filter((price): price is number => price != null)
-  return matches.length > 0 ? Math.min(...matches) : null
+    .filter((hit): hit is FloorHit => hit != null)
+  return matches.reduce<FloorHit | null>((best, hit) => (!best || hit.price < best.price ? hit : best), null)
 }
 
 type MenuCatalogItem = {
@@ -150,9 +153,6 @@ export function CategoryNav({
         className="border-b border-[#232839] bg-[#0B0D14]"
       >
         <div className="mx-auto flex w-full max-w-[1296px] items-center gap-1 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <span className="inline-flex min-h-11 shrink-0 cursor-default items-center rounded-[12px] px-3 text-sm font-medium text-[#9AA1B5]">
-          {t("nav.browse")}
-        </span>
         {NAV_CATEGORIES.map((key) => {
           const active = category === key || openKey === key
           const label = t(`category.${key}`)
@@ -191,6 +191,7 @@ export function CategoryNav({
             onChange({ category: openKey, weapon: weaponName, query: name })
             setOpenKey(null)
           }}
+          onClose={() => setOpenKey(null)}
           onBrowseAll={() => {
             onChange({ category: openKey, weapon: null, query: "" })
             setOpenKey(null)
@@ -209,6 +210,7 @@ function WeaponPanel({
   onWeapon,
   onSkin,
   onBrowseAll,
+  onClose,
 }: {
   categoryKey: CategoryKey
   label: string
@@ -217,8 +219,10 @@ function WeaponPanel({
   onWeapon: (weapon: string) => void
   onSkin: (weapon: string, skin: string) => void
   onBrowseAll: () => void
+  onClose: () => void
 }) {
   const { t } = useI18n()
+  const router = useRouter()
   useCurrency()
   const { priceRevision } = useMarket()
   const scrollerRef = useRef<HTMLDivElement>(null)
@@ -290,12 +294,16 @@ function WeaponPanel({
   const rows = useMemo(() => {
     if (specialType) {
       const source = (menuItems ?? []).filter((item) => !menuGroup || item.group === menuGroup)
-      const list = source.map((item) => ({
-        weapon: item.group,
-        skin: { pattern: item.name, image: item.image, color: item.color },
-        price: priceRevision >= 0 ? getMarketFloorPriceTry(item.market) : null,
-        listedFrom: listingFloors.get(finishKey(item.market)) ?? null,
-      }))
+      const list = source.map((item) => {
+        const hit = listingFloors.get(finishKey(item.market)) ?? null
+        return {
+          weapon: item.group,
+          skin: { pattern: item.name, image: item.image, color: item.color },
+          price: priceRevision >= 0 ? getMarketFloorPriceTry(item.market) : null,
+          listedFrom: hit?.price ?? null,
+          listingId: hit?.id ?? null,
+        }
+      })
       list.sort(
         (a, b) =>
           compareSkinPrice(a.price, b.price) ||
@@ -307,12 +315,16 @@ function WeaponPanel({
     const list = names.flatMap((weapon) => {
       const entry = catalog?.[weapon]
       if (!entry) return []
-      return entry.skins.map((skin) => ({
-        weapon,
-        skin,
-        price: priceRevision >= 0 ? skinQuotePrice(weapon, skin) : null,
-        listedFrom: listedFromPrice(weapon, skin, listingFloors),
-      }))
+      return entry.skins.map((skin) => {
+        const hit = listedFromHit(weapon, skin, listingFloors)
+        return {
+          weapon,
+          skin,
+          price: priceRevision >= 0 ? skinQuotePrice(weapon, skin) : null,
+          listedFrom: hit?.price ?? null,
+          listingId: hit?.id ?? null,
+        }
+      })
     })
     list.sort(
       (a, b) =>
@@ -439,7 +451,7 @@ function WeaponPanel({
               className={cn("absolute inset-x-4 bottom-3 top-14 h-auto w-[calc(100%-2rem)]", SILHOUETTE)}
             />
           </button>
-          {rows.map(({ weapon, skin, price, listedFrom }) => {
+          {rows.map(({ weapon, skin, price, listedFrom, listingId }) => {
             const name = skinLabel(skin)
             return (
               <button
@@ -447,7 +459,14 @@ function WeaponPanel({
                 type="button"
                 data-finish-card
                 title={categoryKey === "agent" || categoryKey === "sticker" ? name : `${weapon} | ${name}`}
-                onClick={() => onSkin(specialType ?? weapon, name)}
+                onClick={() => {
+                  if (listingId) {
+                    onClose()
+                    router.push(`/item/${listingId}`)
+                    return
+                  }
+                  onSkin(specialType ?? weapon, name)
+                }}
                 className="group relative h-[196px] w-[176px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}

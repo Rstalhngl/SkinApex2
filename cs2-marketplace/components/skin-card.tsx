@@ -34,8 +34,15 @@ export function SkinCard({
 
   return (
     <div
-      className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/45 cursor-pointer"
+      role="link"
+      tabIndex={0}
+      className="group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card p-4 outline-none transition-colors hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-brand"
       onClick={() => onInspect(skin)}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter") return
+        event.preventDefault()
+        onInspect(skin)
+      }}
     >
       {skin.discount !== 0 && (
         <span

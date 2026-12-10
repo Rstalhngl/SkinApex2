@@ -99,7 +99,7 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
   useCurrency()
   const router = useRouter()
   const params = useSearchParams()
-  const { steamProfile, isLoadingItems, isLoggedIn, priceRevision } = useMarket()
+  const { steamProfile, isLoadingItems, isLoggedIn, priceRevision, addToCart } = useMarket()
 
   const [listings, setListings] = useState<Listing[]>(() => getActiveListings())
   const [loading, setLoading] = useState(true)
@@ -223,7 +223,7 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
   return (
     <div className="min-h-screen bg-[#0B0D14] pb-16">
       <div className="relative z-10">
-      <LiveTicker alignWithListings={view === "market"} />
+      <LiveTicker />
       <div ref={stickyRef} className="sticky top-0 z-50">
         <SiteHeader
           onResetFilters={() => {
@@ -268,9 +268,9 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
           loading={loading}
           onBrowse={() => router.push("/market")}
           onOpenListing={(skin) => {
-            const id = skin.listingId ?? skin.id
-            router.push(id ? `/market?inspect=${encodeURIComponent(id)}` : "/market")
+            if (skin.listingId) router.push(`/item/${skin.listingId}`)
           }}
+          onBuy={(skin) => addToCart(skin)}
           onSell={() => router.push("/sell")}
         />
       ) : (
@@ -415,7 +415,9 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
                   <SkinCard
                     key={skin.listingId ?? skin.id}
                     skin={skin}
-                    onInspect={setInspecting}
+                    onInspect={(skin) => {
+                      if (skin.listingId) router.push(`/item/${skin.listingId}`)
+                    }}
                     onOffer={setOffering}
                   />
                 ))}

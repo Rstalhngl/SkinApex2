@@ -9,7 +9,19 @@ const SUPPORT = SUPPORT_EMAIL
 /** Chat + missing footer/support strings merged into each language dict. */
 export const LOCALE_EXTRAS: Record<Lang, Dict> = {
   en: {
-    "nav.browse": "Browse",
+    "item.breadcrumb": "Breadcrumb",
+    "item.goneTitle": "This listing is no longer available",
+    "item.goneBody": "It was sold or removed.",
+    "item.backMarket": "Back to market",
+    "item.show3d": "Show 3D",
+    "item.inspect": "Inspect",
+    "item.soon3d": "3D view coming soon",
+    "item.noInspect": "Inspect link not available",
+    "item.rarity": "Rarity",
+    "item.pattern": "Pattern",
+    "item.seller": "Seller",
+    "item.delivery": "Delivery",
+    "item.deliveryWindow": "Delivered within the seller window",
     "nav.categories": "Item categories",
     "nav.allInCategory": "All {category}",
     "nav.openWeapons": "Show {category}",
@@ -149,7 +161,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
       "Sellers must deliver within **2 hours**. Disputes go through support. Steam OpenID login only.",
   },
   tr: {
-    "nav.browse": "Gözat",
     "nav.categories": "Eşya kategorileri",
     "nav.allInCategory": "Tüm {category}",
     "nav.openWeapons": "{category} listesini aç",
@@ -287,7 +298,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
       "**2 saat** teslimat süresi ve destek talepleri ile güvenlik sağlanır.",
   },
   de: {
-    "nav.browse": "Stöbern",
     "header.market": "Markt",
     "header.sell": "Verkaufen",
     "nav.categories": "Gegenstandskategorien",
@@ -430,7 +440,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Lieferung binnen **2 Stunden**. Steam OpenID-Login.",
   },
   ru: {
-    "nav.browse": "Обзор",
     "header.market": "Маркет",
     "header.sell": "Продать",
     "nav.categories": "Категории предметов",
@@ -572,7 +581,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Доставка за **2 часа**. Вход через Steam OpenID.",
   },
   pl: {
-    "nav.browse": "Przeglądaj",
     "header.market": "Rynek",
     "header.sell": "Sprzedaj",
     "nav.categories": "Kategorie przedmiotów",
@@ -714,7 +722,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Dostawa w **2 godz.** Logowanie Steam OpenID.",
   },
   pt: {
-    "nav.browse": "Explorar",
     "header.market": "Mercado",
     "header.sell": "Vender",
     "nav.categories": "Categorias de itens",
@@ -856,7 +863,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Entrega em **2 horas**. Login Steam OpenID.",
   },
   es: {
-    "nav.browse": "Explorar",
     "header.market": "Mercado",
     "header.sell": "Vender",
     "nav.categories": "Categorías de objetos",
@@ -998,7 +1004,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Entrega en **2 horas**. Login Steam OpenID.",
   },
   fr: {
-    "nav.browse": "Parcourir",
     "header.market": "Marché",
     "header.sell": "Vendre",
     "nav.categories": "Catégories d'objets",
@@ -1140,7 +1145,6 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.trust": "Livraison sous **2 h**. Connexion Steam OpenID.",
   },
   zh: {
-    "nav.browse": "浏览",
     "header.market": "市场",
     "header.sell": "出售",
     "nav.categories": "物品分类",

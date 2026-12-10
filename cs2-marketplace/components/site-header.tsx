@@ -28,6 +28,7 @@ import { CurrencySwitch } from "@/components/currency-switch"
 import { LANGS, useI18n } from "@/lib/i18n"
 import { apiFetch } from "@/lib/api-client"
 import { startSteamLogin } from "@/lib/steam-login"
+import { headerPanelClass, headerRowActiveClass, headerRowClass } from "@/components/header-panel"
 import { cn } from "@/lib/utils"
 
 export function SiteHeader({
@@ -165,19 +166,16 @@ export function SiteHeader({
               {currentLang.short}
               <ChevronDown className="h-3.5 w-3.5" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="border-border bg-card">
+            <DropdownMenuContent align="end" className={cn(headerPanelClass, "p-1.5")}>
               {LANGS.map((l) => (
                 <DropdownMenuItem
                   key={l.code}
                   onClick={() => setLang(l.code)}
-                  className={cn(
-                    "cursor-pointer text-foreground focus:bg-input focus:text-primary",
-                    l.code === lang && "text-primary",
-                  )}
+                  className={cn(headerRowClass, l.code === lang && headerRowActiveClass)}
                 >
                   <Globe className="h-3.5 w-3.5" />
                   {l.label}
-                  <span className="ml-auto text-xs text-muted-foreground">{l.short}</span>
+                  <span className="ml-auto text-xs text-[#9AA1B5]">{l.short}</span>
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -205,7 +203,7 @@ export function SiteHeader({
             </button>
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <span className="h-11 w-11 overflow-hidden rounded-[12px] bg-[#12151F]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -218,16 +216,16 @@ export function SiteHeader({
               </span>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 border-border bg-card">
+            <DropdownMenuContent align="end" className={cn(headerPanelClass, "w-56 p-1.5")}>
               <div className="px-2 py-1.5">
-                <p className="text-sm font-semibold text-foreground">{displayName}</p>
+                <p className="text-sm font-semibold text-[#EEF0F7]">{displayName}</p>
                 <WalletBalance amount={wallet} className="text-xs font-bold text-brand" />
               </div>
-              <DropdownMenuSeparator className="bg-border" />
+              <DropdownMenuSeparator className="bg-[#232839]" />
               <ProfileSheet trigger={
                 <DropdownMenuItem
                   onSelect={(e) => e.preventDefault()}
-                  className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                  className={headerRowClass}
                 >
                   <User className="h-4 w-4" />
                   {t("header.profile")}
@@ -238,7 +236,7 @@ export function SiteHeader({
                 trigger={
                   <DropdownMenuItem
                     onSelect={(e) => e.preventDefault()}
-                    className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                    className={headerRowClass}
                   >
                     <Tag className="h-4 w-4" />
                     {t("header.myListings")}
@@ -250,7 +248,7 @@ export function SiteHeader({
                 trigger={
                   <DropdownMenuItem
                     onSelect={(e) => e.preventDefault()}
-                    className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                    className={headerRowClass}
                   >
                     <ShoppingBag className="h-4 w-4" />
                     {t("header.myPurchases")}
@@ -262,7 +260,7 @@ export function SiteHeader({
                 trigger={
                   <DropdownMenuItem
                     onSelect={(e) => e.preventDefault()}
-                    className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                    className={headerRowClass}
                   >
                     <Tag className="h-4 w-4" />
                     {t("header.mySales")}
@@ -270,7 +268,7 @@ export function SiteHeader({
                 }
               />
               {isAdmin && (
-                <DropdownMenuItem asChild className="cursor-pointer text-primary focus:bg-input focus:text-primary">
+                <DropdownMenuItem asChild className={headerRowClass}>
                   <Link href="/admin">
                     <Gavel className="h-4 w-4" />
                     {t("header.admin")}
@@ -280,7 +278,7 @@ export function SiteHeader({
               {steamProfile?.steamId && (
                 <>
 
-                  <DropdownMenuItem asChild className="cursor-pointer text-foreground focus:bg-input focus:text-primary">
+                  <DropdownMenuItem asChild className={headerRowClass}>
                     <a
                       href={steamProfileUrl(steamProfile.steamId)}
                       target="_blank"
@@ -297,43 +295,43 @@ export function SiteHeader({
               )}
               <DropdownMenuItem
                 onClick={() => setTradeUrlOpen(true)}
-                className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                    className={headerRowClass}
               >
                 <Settings className="h-4 w-4" />
                 {t("header.tradeUrl")}
               </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-border" />
+              <DropdownMenuSeparator className="bg-[#232839]" />
               <DropdownMenuItem
                 onClick={() => setDepositOpen(true)}
-                className="cursor-pointer text-brand focus:bg-brand/10 focus:text-brand"
+                className={cn(headerRowClass, "text-brand focus:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] focus:text-brand data-[highlighted]:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] data-[highlighted]:text-brand")}
               >
                 <Wallet className="h-4 w-4" />
                 {t("header.deposit")}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setWithdrawOpen(true)}
-                className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                    className={headerRowClass}
               >
                 <Banknote className="h-4 w-4" />
                 {t("header.withdraw")}
               </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-border" />
+              <DropdownMenuSeparator className="bg-[#232839]" />
               <DropdownMenuItem
                 onClick={(e) => {
                   e.preventDefault()
                   setTheme(isDark ? "light" : "dark")
                 }}
-                className="cursor-pointer text-foreground focus:bg-input focus:text-primary"
+                    className={headerRowClass}
               >
                 {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                 {isDark ? t("header.theme.light") : t("header.theme.dark")}
               </DropdownMenuItem>
               {isLoggedIn && (
                 <>
-                  <DropdownMenuSeparator className="bg-border" />
+                  <DropdownMenuSeparator className="bg-[#232839]" />
                   <DropdownMenuItem
                     onClick={logout}
-                    className="cursor-pointer text-destructive focus:bg-destructive/10 focus:text-destructive"
+                    className={cn(headerRowClass, "text-destructive focus:bg-destructive/10 focus:text-destructive data-[highlighted]:bg-destructive/10 data-[highlighted]:text-destructive")}
                   >
                     <LogOut className="h-4 w-4" />
                     {t("header.logout")}
