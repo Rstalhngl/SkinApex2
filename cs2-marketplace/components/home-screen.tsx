@@ -549,16 +549,22 @@ function HeroStage({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[40%] h-[68%] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{
-          background: `radial-gradient(ellipse at center, color-mix(in srgb, ${item.glow} 45%, transparent) 0%, transparent 68%)`,
+          height: "min(460px, 90%)",
+          aspectRatio: "1 / 1",
+          background: `radial-gradient(circle, color-mix(in srgb, ${item.glow} 45%, transparent) 0%, transparent 68%)`,
           filter: "blur(18px)",
         }}
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[40%] h-[70%] w-[88%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
-        style={{ borderColor: `color-mix(in srgb, ${item.glow} 15%, transparent)` }}
+        className="pointer-events-none absolute left-1/2 top-[40%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+        style={{
+          height: "min(460px, 90%)",
+          aspectRatio: "1 / 1",
+          borderColor: `color-mix(in srgb, ${item.glow} 15%, transparent)`,
+        }}
       />
       <button
         type="button"
