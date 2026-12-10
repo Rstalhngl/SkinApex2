@@ -450,3 +450,89 @@ test("inspect backfill uses the stored certificate and skips a snapshot that lac
   assert.equal(mod.snapshotHasInspectPayload(merged), true)
   assert.equal(mod.snapshotHasInspectPayload([{ assetId, exterior: "Field-Tested" }]), false)
 })
+
+test("hero pool keeps expensive varied weapons and real prices", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/hero-features.ts")).href)
+  const skin = (pattern, color = "#eb4b4b") => ({ pattern, image: `https://cdn.example/${pattern}.png`, color })
+  const weapons = ["Karambit", "M9 Bayonet", "AK-47", "AWP", "Glock-18", "USP-S", "MP7", "Nova", "Sport Gloves", "Butterfly Knife", "Desert Eagle", "M4A4"]
+  const catalog = {}
+  const quotes = new Map()
+  weapons.forEach((weapon, index) => {
+    catalog[weapon] = {
+      base: null,
+      skins: [skin("Alpha", weapon === "Sport Gloves" ? "#112233" : "#eb4b4b"), skin("Beta")],
+    }
+    quotes.set(`${weapon}|Alpha`, 1000 - index)
+    quotes.set(`${weapon}|Beta`, 500 - index)
+    quotes.set(`${weapon}|Gamma`, 100 - index)
+  })
+  catalog.Sticker = { base: null, skins: [skin("Howl")] }
+  catalog.Case = { base: null, skins: [skin("Glove Case")] }
+  quotes.set("Sticker|Howl", 9000)
+  quotes.set("Case|Glove Case", 8000)
+
+  const listings = [
+    { type: "Karambit", title: "Alpha", img: "https://cdn.example/live.png", price: 50, rarity: "covert", marketHashName: "★ Karambit | Alpha (Factory New)", listingId: "live-cheap" },
+    { type: "AWP", title: "Alpha", img: "https://cdn.example/awp.png", price: 4000, rarity: "covert", marketHashName: "AWP | Alpha (Minimal Wear)", listingId: "live-awp" },
+    { type: "Sticker", title: "Howl", img: "https://cdn.example/sticker.png", price: 9000, rarity: "contraband", listingId: "sticker" },
+    { type: "Agent", title: "Sir Bloody", img: "https://cdn.example/agent.png", price: 7000, rarity: "covert", listingId: "agent" },
+    { type: "Music Kit", title: "Splash", img: "https://cdn.example/music.png", price: 6000, rarity: "covert", listingId: "music" },
+    { type: "AK-47", title: "Blank", img: "/placeholder.svg", price: 5000, rarity: "covert", listingId: "blank" },
+    { type: "Nomad Knife", title: "Emerald", img: "https://cdn.example/nomad.png", price: 5000, rarity: "covert", listingId: "nomad" },
+  ]
+
+  const pool = mod.collectHeroCandidates({
+    listings,
+    catalog,
+    quote: (weapon, item) => quotes.get(`${weapon}|${item.pattern}`) ?? null,
+  })
+
+  assert.ok(pool.length >= 12 && pool.length <= 20)
+  const perWeapon = new Map()
+  for (const item of pool) {
+    perWeapon.set(item.weapon, (perWeapon.get(item.weapon) ?? 0) + 1)
+    assert.ok(item.price > 0)
+    assert.notEqual(item.image, "/placeholder.svg")
+    assert.ok(!/sticker|agent|music|case/i.test(item.weapon))
+  }
+  for (const count of perWeapon.values()) assert.ok(count <= 2)
+
+  const karambit = pool.find((item) => item.id === "karambit | alpha")
+  assert.equal(karambit.priceKind, "live")
+  assert.equal(karambit.price, 50)
+  assert.equal(karambit.listingId, "live-cheap")
+
+  const awp = pool.find((item) => item.id === "awp | alpha")
+  assert.equal(awp.priceKind, "live")
+  assert.equal(awp.price, 4000)
+  assert.equal(awp.listingId, "live-awp")
+
+  const nomad = pool.find((item) => item.listingId === "nomad")
+  assert.equal(nomad.priceKind, "live")
+  assert.equal(nomad.price, 5000)
+  assert.equal(nomad.name, "Nomad Knife | Emerald")
+
+  const gloves = pool.find((item) => item.id === "sport gloves | alpha")
+  assert.equal(gloves.glow, mod.HERO_NEUTRAL_GLOW)
+  assert.equal(gloves.priceKind, "ref")
+  assert.equal(gloves.price, 992)
+
+  const once = mod.shuffleHeroPool(pool, 42)
+  const twice = mod.shuffleHeroPool(pool, 42)
+  assert.deepEqual(once.map((item) => item.id), twice.map((item) => item.id))
+  assert.equal(pool.length, once.length)
+
+  const slides = mod.heroSlidePicks(once)
+  assert.equal(slides.length, 4)
+  assert.equal(new Set(slides.map((item) => item.id)).size, 4)
+
+  assert.deepEqual(mod.heroSlidePicks([]), [])
+  assert.deepEqual(mod.heroSlidePicks(["a"]).length, 4)
+  const pair = mod.heroSlidePicks(["a", "b"])
+  const trio = mod.heroSlidePicks(["a", "b", "c"])
+  for (const picks of [pair, trio]) {
+    for (let i = 0; i < picks.length; i++) {
+      assert.notEqual(picks[i], picks[(i + 1) % picks.length])
+    }
+  }
+})

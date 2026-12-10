@@ -1,15 +1,16 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
 import { ChevronLeft, ChevronRight, Clock, KeyRound, Plus, Shield, Tag } from "lucide-react"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { PLATFORM_COMMISSION } from "@/lib/money"
 import { DELIVERY_HOURS } from "@/lib/sale-types"
 import { startSteamLogin } from "@/lib/steam-login"
-import { FloatWearMarker } from "@/components/float-wear-bar"
-import { formatPrice, RARITY_COLOR, type Rarity, type Skin } from "@/lib/skins"
-import { skinLabel, skinQuotePrice, loadWeaponCatalog, type WeaponCatalogEntry } from "@/lib/weapon-catalog"
+import { formatPrice, type Skin } from "@/lib/skins"
+import { skinFloorPrice, loadWeaponCatalog, type WeaponCatalogEntry } from "@/lib/weapon-catalog"
+import { collectHeroCandidates, heroSlidePicks, shuffleHeroPool, type HeroFeature } from "@/lib/hero-features"
 import { cn } from "@/lib/utils"
 
 const SLIDE_MS = 6000
@@ -417,16 +418,6 @@ function HeroButton({
   )
 }
 
-type ArtCard = {
-  name: string
-  image: string
-  price: number | null
-  rarity: Rarity
-  float?: number
-}
-
-type ArtPools = { milspec: ArtCard[]; classified: ArtCard[]; gold: ArtCard[] }
-
 function HeroArt({
   slide,
   from,
@@ -444,6 +435,12 @@ function HeroArt({
   reduced: boolean
   priceRevision: number
 }) {
+  const router = useRouter()
+  const seedRef = useRef<number | null>(null)
+  if (seedRef.current == null) {
+    const seed = Math.floor(Math.random() * 0x7fffffff)
+    seedRef.current = seed === 0 ? 1 : seed
+  }
   const [catalog, setCatalog] = useState<Record<string, WeaponCatalogEntry> | null>(null)
   useEffect(() => {
     let live = true
@@ -451,12 +448,46 @@ function HeroArt({
     return () => { live = false }
   }, [])
 
-  const cards = useMemo(() => pickHeroCards(listings, catalog, priceRevision), [listings, catalog, priceRevision])
+  const slides = useMemo(() => {
+    const pool = collectHeroCandidates({
+      listings,
+      catalog,
+      quote: (weapon, skin) => (priceRevision >= 0 ? skinFloorPrice(weapon, skin) : null),
+    })
+    return heroSlidePicks(shuffleHeroPool(pool, seedRef.current ?? 1))
+  }, [listings, catalog, priceRevision])
 
-  const canvas = (index: number) => <HeroStage pools={cards} index={index} reduced={reduced} />
+  useEffect(() => {
+    if (slides.length === 0) return
+    const next = slides[(slide + 1) % slides.length]
+    const seen = new Set<string>()
+    for (const item of [next, ...slides]) {
+      if (!item || seen.has(item.image)) continue
+      seen.add(item.image)
+      const img = new Image()
+      img.decoding = "async"
+      img.src = item.image
+    }
+  }, [slide, slides])
+
+  const openFeature = (item: HeroFeature) => {
+    if (item.listingId) {
+      router.push(`/item/${item.listingId}`)
+      return
+    }
+    const params = new URLSearchParams()
+    params.set("q", item.search)
+    params.set("category", item.category)
+    params.set("weapon", item.weapon)
+    router.push(`/market?${params.toString()}`)
+  }
+
+  const canvas = (item: HeroFeature | undefined) => (
+    item ? <HeroStage item={item} reduced={reduced} onOpen={openFeature} /> : <HeroLogoCard />
+  )
 
   return (
-    <div className="relative min-w-0 self-center overflow-hidden px-4 py-6 md:py-8" aria-hidden="true">
+    <div className="relative min-w-0 self-center overflow-hidden px-4 py-6 md:py-8">
       <style>{`
         @keyframes hero-bar { from { width: 0; } to { width: 100%; } }
         .hero-bar { width: 0; animation-name: hero-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
@@ -469,39 +500,39 @@ function HeroArt({
           .hero-bar, .hero-float { animation: none !important; }
         }
       `}</style>
-      <div className="relative mx-auto aspect-[560/420] w-full max-w-[480px]" style={{ willChange: "transform" }}>
+      <div data-hero-art className="relative mx-auto aspect-[560/420] w-full max-w-[480px] overflow-hidden" style={{ willChange: "transform" }}>
         {from != null && (
-          <div className="absolute inset-0" style={slideMotion("out", dir, phase, 80)}>
-            {canvas(from)}
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={slideMotion("out", dir, phase, 80)}>
+            {canvas(slides[from])}
           </div>
         )}
         <div className="absolute inset-0" style={from != null ? slideMotion("in", dir, phase, 80) : undefined}>
-          {canvas(slide)}
+          {canvas(slides[slide])}
         </div>
       </div>
     </div>
   )
 }
 
-function slideCard(pool: ArtCard[], index: number): ArtCard | null {
-  if (pool.length === 0) return null
-  return pool[index % pool.length] ?? null
-}
-
-function HeroStage({ pools, index, reduced }: { pools: ArtPools; index: number; reduced: boolean }) {
-  const featured = slideCard(pools.gold, index)
-  const lower = slideCard(pools.milspec, index)
-  const upper = slideCard(pools.classified, index)
-  const main = featured ?? upper ?? lower
-  if (!main) return <HeroLogoCard />
-  const left = main === lower ? null : lower
-  const right = main === upper ? null : upper
-  const glow = RARITY_COLOR[main.rarity]
+function HeroStage({
+  item,
+  reduced,
+  onOpen,
+}: {
+  item: HeroFeature
+  reduced: boolean
+  onOpen: (item: HeroFeature) => void
+}) {
+  const { t } = useI18n()
+  const price = item.priceKind === "live"
+    ? t("nav.fromPrice", { price: formatPrice(item.price) })
+    : t("nav.refPrice", { price: formatPrice(item.price) })
 
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div className="absolute inset-0">
       <div
-        className="pointer-events-none absolute inset-x-[8%] bottom-[7%] h-[32%]"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-[8%] bottom-[6%] h-[30%]"
         style={{
           backgroundImage: "linear-gradient(to right, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px), linear-gradient(to top, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px)",
           backgroundSize: "40px 16px",
@@ -512,78 +543,50 @@ function HeroStage({ pools, index, reduced }: { pools: ArtPools; index: number; 
         }}
       />
       <div
-        className="pointer-events-none absolute inset-x-[12%] bottom-[14%] h-px"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-[12%] bottom-[12%] h-px"
         style={{ background: "linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 8%, transparent), transparent)" }}
       />
       <div
-        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square w-[72%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[40%] h-[68%] w-[86%] -translate-x-1/2 -translate-y-1/2 rounded-full"
         style={{
-          background: `radial-gradient(circle, color-mix(in srgb, ${glow} 45%, transparent) 0%, transparent 68%)`,
+          background: `radial-gradient(ellipse at center, color-mix(in srgb, ${item.glow} 45%, transparent) 0%, transparent 68%)`,
           filter: "blur(18px)",
         }}
       />
       <div
-        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square w-[78%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
-        style={{ borderColor: `color-mix(in srgb, ${glow} 15%, transparent)` }}
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[40%] h-[70%] w-[88%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+        style={{ borderColor: `color-mix(in srgb, ${item.glow} 15%, transparent)` }}
       />
-      <div className="absolute left-1/2 top-[46%] flex h-[62%] w-[66%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
-        <div className={cn("flex h-full w-full items-center justify-center", !reduced && "hero-float")} style={reduced ? { transform: "rotate(-8deg)" } : undefined}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={main.image}
-            alt=""
-            width={320}
-            height={240}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className="max-h-full max-w-full object-contain"
-            style={{ filter: "drop-shadow(0 18px 24px color-mix(in srgb, var(--background) 72%, transparent))" }}
-          />
-        </div>
-      </div>
-      {left && <HeroGlassCard skin={left} className="bottom-[6%] left-[3%] hidden md:flex" />}
-      {right && <HeroGlassCard skin={right} className="right-[3%] top-[5%] hidden md:flex" />}
-    </div>
-  )
-}
-
-function HeroGlassCard({ skin, className }: { skin: ArtCard; className: string }) {
-  const { t } = useI18n()
-  const color = RARITY_COLOR[skin.rarity]
-  const showFloat = skin.float != null && Number.isFinite(skin.float)
-  return (
-    <div
-      className={cn("absolute h-[40%] w-[34%] flex-col overflow-hidden rounded-2xl p-2", className)}
-      style={{
-        background: "color-mix(in srgb, var(--card) 55%, transparent)",
-        border: `1px solid color-mix(in srgb, ${color} 45%, transparent)`,
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-      }}
-    >
-      <div className="flex h-12 w-full shrink-0 items-center justify-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={skin.image}
-          alt=""
-          width={96}
-          height={72}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="h-full w-full object-contain"
-        />
-      </div>
-      <p title={skin.name} className="mt-1 h-4 w-full truncate text-center text-[12px] leading-4 text-foreground">
-        {skin.name}
-      </p>
-      <p className="h-4 w-full truncate text-center text-[13px] font-bold leading-4 text-foreground">
-        {skin.price != null ? formatPrice(skin.price) : ""}
-      </p>
-      {showFloat && (
-        <FloatWearMarker float={skin.float} showValue valueLabel={t("card.float")} className="mt-auto" />
-      )}
+      <button
+        type="button"
+        data-hero-skin={item.name}
+        aria-label={item.name}
+        onClick={() => onOpen(item)}
+        className="absolute inset-0 rounded-[24px] outline-none focus-visible:ring-2 focus-visible:ring-brand"
+      >
+        <span className="absolute left-1/2 top-[40%] flex h-[58%] w-[82%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
+          <span className={cn("flex h-full w-full items-center justify-center", !reduced && "hero-float")} style={reduced ? { transform: "rotate(-8deg)" } : undefined}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={item.image}
+              alt=""
+              width={420}
+              height={280}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="max-h-full max-w-full object-contain"
+              style={{ filter: "drop-shadow(0 18px 24px color-mix(in srgb, var(--background) 72%, transparent))" }}
+            />
+          </span>
+        </span>
+        <span className="absolute inset-x-3 bottom-2 flex flex-col items-center text-center">
+          <span title={item.name} className="max-w-full truncate text-[13px] leading-4 text-foreground">{item.name}</span>
+          <span className="max-w-full truncate text-[15px] font-bold leading-5 text-foreground">{price}</span>
+        </span>
+      </button>
     </div>
   )
 }
@@ -606,64 +609,4 @@ function HeroLogoCard() {
       </div>
     </div>
   )
-}
-
-const CATALOG_RARITY: Record<string, Rarity> = {
-  "#4b69ff": "milspec",
-  "#8847ff": "restricted",
-  "#d32ce6": "classified",
-  "#eb4b4b": "covert",
-  "#e4ae39": "contraband",
-}
-
-function pickHeroCards(listings: Skin[], catalog: Record<string, WeaponCatalogEntry> | null, priceRevision: number): ArtPools {
-  const live = (rarities: Rarity[]): ArtCard[] => listings
-    .filter((skin) => rarities.includes(skin.rarity) && skin.img && !skin.img.endsWith("placeholder.svg"))
-    .sort((a, b) => b.price - a.price || b.listedAt - a.listedAt)
-    .map((skin) => ({
-      name: `${skin.type} | ${skin.title}`,
-      image: skin.img,
-      price: skin.price,
-      rarity: skin.rarity,
-      float: skin.storedFloat,
-    }))
-
-  const fromCatalog = (colors: string[]): ArtCard[] => {
-    if (!catalog) return []
-    const wanted = new Set(colors.map((color) => color.toLowerCase()))
-    const items: ArtCard[] = []
-    for (const [weapon, entry] of Object.entries(catalog)) {
-      for (const skin of entry.skins) {
-        const color = skin.color.toLowerCase()
-        const rarity = CATALOG_RARITY[color]
-        if (!rarity || !wanted.has(color) || !skin.image) continue
-        items.push({
-          name: `${weapon} | ${skinLabel(skin)}`,
-          image: skin.image,
-          price: priceRevision >= 0 ? skinQuotePrice(weapon, skin) : null,
-          rarity,
-        })
-      }
-    }
-    items.sort((a, b) => (b.price ?? -1) - (a.price ?? -1))
-    return items
-  }
-
-  const unique = (items: ArtCard[]) => {
-    const seen = new Set<string>()
-    const out: ArtCard[] = []
-    for (const item of items) {
-      if (seen.has(item.image)) continue
-      seen.add(item.image)
-      out.push(item)
-      if (out.length >= HERO_SLIDES.length) break
-    }
-    return out
-  }
-
-  return {
-    milspec: unique([...live(["milspec"]), ...fromCatalog(["#4b69ff"])]),
-    classified: unique([...live(["classified"]), ...fromCatalog(["#d32ce6"])]),
-    gold: unique([...live(["contraband", "covert"]), ...fromCatalog(["#e4ae39", "#eb4b4b"])]),
-  }
 }
