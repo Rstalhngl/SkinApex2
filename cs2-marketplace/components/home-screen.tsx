@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ChevronLeft, ChevronRight, Clock, KeyRound, Plus, Shield, Tag } from "lucide-react"
 import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
@@ -40,23 +40,70 @@ export function HomeScreen({
   const { t } = useI18n()
   const { isLoggedIn, priceRevision } = useMarket()
   const [slide, setSlide] = useState(0)
+  const [from, setFrom] = useState<number | null>(null)
+  const [dir, setDir] = useState<1 | -1>(1)
+  const [phase, setPhase] = useState<"idle" | "start" | "run">("idle")
   const [token, setToken] = useState(0)
   const [hovering, setHovering] = useState(false)
   const [focused, setFocused] = useState(false)
   const [reduced, setReduced] = useState(false)
   const rowRef = useRef<HTMLDivElement>(null)
-  const heroRef = useRef<HTMLElement>(null)
+  const indexRef = useRef(0)
+  const busyRef = useRef(false)
+  const queuedRef = useRef<number | null>(null)
   const fee = `${Math.round(PLATFORM_COMMISSION * 100)}%`
   const hours = String(DELIVERY_HOURS)
   const featured = [...listings].sort((a, b) => b.price - a.price).slice(0, 10)
-  const current = HERO_SLIDES[slide]
   const paused = hovering || focused
-  const go = (next: number) => {
-    setSlide((next + HERO_SLIDES.length) % HERO_SLIDES.length)
+  const moving = from != null && !reduced
+
+  const go = (nextRaw: number) => {
+    const next = (nextRaw + HERO_SLIDES.length) % HERO_SLIDES.length
+    if (reduced) {
+      indexRef.current = next
+      busyRef.current = false
+      queuedRef.current = null
+      setFrom(null)
+      setPhase("idle")
+      setSlide(next)
+      setToken((value) => value + 1)
+      return
+    }
+    if (busyRef.current) {
+      queuedRef.current = next
+      return
+    }
+    if (next === indexRef.current) {
+      setToken((value) => value + 1)
+      return
+    }
+    busyRef.current = true
+    setDir(stepDirection(indexRef.current, next))
+    setFrom(indexRef.current)
+    indexRef.current = next
+    setSlide(next)
+    setPhase("start")
     setToken((value) => value + 1)
   }
-  const primary: HeroAction = current.primary === "login" && isLoggedIn ? "browse" : current.primary
-  const secondary: HeroAction | null = current.secondary === primary ? null : current.secondary
+
+  const finishMove = () => {
+    if (!busyRef.current) return
+    const next = queuedRef.current
+    queuedRef.current = null
+    if (next != null && next !== indexRef.current) {
+      setDir(stepDirection(indexRef.current, next))
+      setFrom(indexRef.current)
+      indexRef.current = next
+      setSlide(next)
+      setPhase("start")
+      setToken((value) => value + 1)
+      return
+    }
+    busyRef.current = false
+    setFrom(null)
+    setPhase("idle")
+    if (next === indexRef.current) setToken((value) => value + 1)
+  }
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -66,10 +113,32 @@ export function HomeScreen({
     return () => media.removeEventListener("change", apply)
   }, [])
 
+  useEffect(() => {
+    if (reduced) {
+      busyRef.current = false
+      queuedRef.current = null
+      setFrom(null)
+      setPhase("idle")
+    }
+  }, [reduced])
+
+  useEffect(() => {
+    if (phase !== "start") return
+    let alive = true
+    const frame = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (alive) setPhase("run")
+      })
+    })
+    return () => {
+      alive = false
+      cancelAnimationFrame(frame)
+    }
+  }, [phase, slide, from])
+
   return (
     <div className="mx-auto flex w-full max-w-[1296px] flex-col gap-6 px-6 py-6 text-[#EEF0F7]">
       <section
-        ref={heroRef}
         className="grid items-center overflow-hidden rounded-[28px] border border-[#232839] md:min-h-[572px] md:grid-cols-[1.05fr_0.95fr]"
         style={{ background: "linear-gradient(115deg, #1B1546 0%, #10132B 52%, #0B0D14 100%)" }}
         onMouseEnter={() => setHovering(true)}
@@ -79,20 +148,27 @@ export function HomeScreen({
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setFocused(false)
         }}
       >
-        <div className="flex flex-col justify-center px-6 py-10 md:px-12 md:py-14">
-          <div key={slide} className={cn(!reduced && "hero-fade")}>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">{t(current.kicker)}</p>
-            <h1 className="mt-4 max-w-lg whitespace-pre-line font-display text-4xl font-bold leading-[1.05] tracking-tight text-[#EEF0F7] md:text-6xl">
-              {t(current.title, { fee, hours })}
-            </h1>
-            <p className="mt-5 max-w-md text-base leading-7 text-[#9AA1B5]">{t(current.body, { fee, hours })}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <HeroButton action={primary} filled onBrowse={onBrowse} onSell={onSell} />
-              {secondary && <HeroButton action={secondary} onBrowse={onBrowse} onSell={onSell} />}
+        <div className="flex min-w-0 flex-col justify-center overflow-hidden px-6 py-10 md:px-12 md:py-14">
+          <div className="relative overflow-hidden" style={{ willChange: "transform" }}>
+            {moving && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={slideMotion("out", dir, phase, 40)}
+                onTransitionEnd={(event) => {
+                  if (event.target !== event.currentTarget || event.propertyName !== "transform") return
+                  finishMove()
+                }}
+              >
+                <SlideCopy index={from} fee={fee} hours={hours} isLoggedIn={isLoggedIn} onBrowse={onBrowse} onSell={onSell} />
+              </div>
+            )}
+            <div style={moving ? slideMotion("in", dir, phase, 40) : undefined}>
+              <SlideCopy index={slide} fee={fee} hours={hours} isLoggedIn={isLoggedIn} onBrowse={onBrowse} onSell={onSell} />
             </div>
           </div>
           <div className="mt-10 flex items-center gap-2 text-[#9AA1B5]">
-            <button type="button" aria-label={t("nav.prev")} onClick={() => go(slide - 1)} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#232839] hover:text-[#EEF0F7]">
+            <button type="button" aria-label={t("nav.prev")} onClick={() => go((queuedRef.current ?? indexRef.current) - 1)} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#232839] hover:text-[#EEF0F7]">
               <ChevronLeft className="h-4 w-4" />
             </button>
             <div className="flex items-center gap-1 px-1">
@@ -110,10 +186,10 @@ export function HomeScreen({
                       <span
                         key={`${token}-${slide}`}
                         className={cn("absolute inset-y-0 left-0 bg-brand", !reduced && "hero-bar")}
-                        style={reduced ? { width: "100%" } : { animationPlayState: paused ? "paused" : "running" }}
+                        style={reduced ? { width: "100%" } : { animationDuration: `${SLIDE_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
                         onAnimationEnd={() => {
                           if (reduced || hovering || focused) return
-                          setSlide((value) => (value + 1) % HERO_SLIDES.length)
+                          go(indexRef.current + 1)
                         }}
                       />
                     )}
@@ -121,12 +197,20 @@ export function HomeScreen({
                 </button>
               ))}
             </div>
-            <button type="button" aria-label={t("nav.next")} onClick={() => go(slide + 1)} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#232839] hover:text-[#EEF0F7]">
+            <button type="button" aria-label={t("nav.next")} onClick={() => go((queuedRef.current ?? indexRef.current) + 1)} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#232839] hover:text-[#EEF0F7]">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
-        <HeroArt slide={slide} listings={listings} reduced={reduced} priceRevision={priceRevision} />
+        <HeroArt
+          slide={slide}
+          from={moving ? from : null}
+          dir={dir}
+          phase={phase}
+          listings={listings}
+          reduced={reduced}
+          priceRevision={priceRevision}
+        />
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -227,6 +311,62 @@ function Info({ value, label, icon }: { value: string; label: string; icon: Reac
   )
 }
 
+const SLIDE_EASE = "cubic-bezier(0.4, 0, 0.2, 1)"
+
+function stepDirection(from: number, to: number): 1 | -1 {
+  const total = HERO_SLIDES.length
+  if (to === (from + 1) % total) return 1
+  if (to === (from - 1 + total) % total) return -1
+  return to > from ? 1 : -1
+}
+
+function slideMotion(role: "in" | "out", dir: 1 | -1, phase: "idle" | "start" | "run", distance: number): CSSProperties {
+  const travel = dir * distance
+  const transition = `transform 600ms ${SLIDE_EASE}, opacity 600ms ${SLIDE_EASE}`
+  if (phase === "start") {
+    return role === "in"
+      ? { transform: `translateX(${travel}px)`, opacity: 0, transition: "none" }
+      : { transform: "translateX(0)", opacity: 1, transition: "none" }
+  }
+  return role === "in"
+    ? { transform: "translateX(0)", opacity: 1, transition }
+    : { transform: `translateX(${-travel}px)`, opacity: 0, transition }
+}
+
+function SlideCopy({
+  index,
+  fee,
+  hours,
+  isLoggedIn,
+  onBrowse,
+  onSell,
+}: {
+  index: number
+  fee: string
+  hours: string
+  isLoggedIn: boolean
+  onBrowse: () => void
+  onSell: () => void
+}) {
+  const { t } = useI18n()
+  const current = HERO_SLIDES[index]
+  const primary: HeroAction = current.primary === "login" && isLoggedIn ? "browse" : current.primary
+  const secondary: HeroAction | null = current.secondary === primary ? null : current.secondary
+  return (
+    <div>
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">{t(current.kicker)}</p>
+      <h1 className="mt-4 min-h-[4.8rem] max-w-[19rem] whitespace-pre-line font-display text-4xl font-bold leading-[1.05] tracking-tight text-[#EEF0F7] md:min-h-[6.4rem] md:max-w-[30rem] md:text-5xl">
+        {t(current.title, { fee, hours })}
+      </h1>
+      <p className="mt-5 min-h-[5.25rem] max-w-md text-base leading-7 text-[#9AA1B5]">{t(current.body, { fee, hours })}</p>
+      <div className="mt-8 flex min-h-11 flex-wrap gap-3">
+        <HeroButton action={primary} filled onBrowse={onBrowse} onSell={onSell} />
+        {secondary && <HeroButton action={secondary} onBrowse={onBrowse} onSell={onSell} />}
+      </div>
+    </div>
+  )
+}
+
 function HeroButton({
   action,
   filled = false,
@@ -264,18 +404,24 @@ function star(cx: number, cy: number, r: number) {
 type ArtCard = { name: string; image: string; price: number | null }
 
 const FRAME = {
-  milspec: { left: "5%", top: "20.48%", width: "26.79%", height: "25.71%", rotate: -14, fill: "#14182A", stroke: "#4C6FFF", gem: "#3D6BFF", dash: "#2E3552", delay: "0s" },
-  classified: { left: "67.5%", top: "10.95%", width: "25.36%", height: "24.29%", rotate: 12, fill: "#1A1428", stroke: "#D946EF", gem: "#E879F9", dash: "#2E3552", delay: "1.4s" },
-  gold: { left: "60%", top: "54.29%", width: "27.5%", height: "25.71%", rotate: 8, fill: "#17140E", stroke: "#E2B15A", gem: "#F0C14A", dash: "#3A3424", delay: "2.6s" },
+  milspec: { left: "5%", top: "18%", width: "28%", height: "34%", rotate: -10, fill: "#14182A", stroke: "#4C6FFF", gem: "#3D6BFF", dash: "#2E3552", delay: "0s" },
+  classified: { left: "66%", top: "8%", width: "27%", height: "32%", rotate: 8, fill: "#1A1428", stroke: "#D946EF", gem: "#E879F9", dash: "#2E3552", delay: "1.4s" },
+  gold: { left: "58%", top: "52%", width: "29%", height: "34%", rotate: 5, fill: "#17140E", stroke: "#E2B15A", gem: "#F0C14A", dash: "#3A3424", delay: "2.6s" },
 } as const
 
 function HeroArt({
   slide,
+  from,
+  dir,
+  phase,
   listings,
   reduced,
   priceRevision,
 }: {
   slide: number
+  from: number | null
+  dir: 1 | -1
+  phase: "idle" | "start" | "run"
   listings: Skin[]
   reduced: boolean
   priceRevision: number
@@ -288,26 +434,10 @@ function HeroArt({
   }, [])
 
   const cards = useMemo(() => pickHeroCards(listings, catalog, priceRevision), [listings, catalog, priceRevision])
-  const shown = {
-    milspec: cards.milspec[slide % Math.max(cards.milspec.length, 1)] ?? null,
-    classified: cards.classified[slide % Math.max(cards.classified.length, 1)] ?? null,
-    gold: cards.gold[slide % Math.max(cards.gold.length, 1)] ?? null,
-  }
 
-  return (
-    <div className="flex items-center justify-center px-4 py-8" aria-hidden="true">
-      <style>{`
-        @keyframes hero-fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-        @keyframes hero-bar { from { width: 0; } to { width: 100%; } }
-        .hero-fade { animation: hero-fade 300ms ease; }
-        .hero-bar { width: 0; animation: hero-bar 6s linear forwards; }
-        @keyframes hero-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-        @media (prefers-reduced-motion: reduce) {
-          .hero-fade, .hero-bar, .hero-bob { animation: none !important; }
-        }
-      `}</style>
-      <div className="relative aspect-[560/420] w-full max-w-[480px]">
-        <svg viewBox="0 0 560 420" className="absolute inset-0 h-full w-full">
+  const canvas = (index: number) => (
+    <>
+      <svg viewBox="0 0 560 420" className="absolute inset-0 h-full w-full">
           <polygon points={star(86, 78, 8)} fill="#EEF0F7" opacity="0.85" />
           <polygon points={star(470, 188, 7)} fill="#EEF0F7" opacity="0.7" />
           <polygon points={star(280, 28, 11)} fill="var(--accent)" />
@@ -328,9 +458,31 @@ function HeroArt({
             <circle r="8" fill="none" stroke="#8A6420" strokeWidth="1.6" />
           </g>
         </svg>
-        <ArtFrame skin={cards.milspec.length ? shown.milspec : null} frame={FRAME.milspec} reduced={reduced} slide={slide} />
-        <ArtFrame skin={cards.classified.length ? shown.classified : null} frame={FRAME.classified} reduced={reduced} slide={slide} />
-        <ArtFrame skin={cards.gold.length ? shown.gold : null} frame={FRAME.gold} reduced={reduced} slide={slide} />
+        <ArtFrame skin={cards.milspec[index % Math.max(cards.milspec.length, 1)] ?? null} frame={FRAME.milspec} reduced={reduced} />
+        <ArtFrame skin={cards.classified[index % Math.max(cards.classified.length, 1)] ?? null} frame={FRAME.classified} reduced={reduced} />
+        <ArtFrame skin={cards.gold[index % Math.max(cards.gold.length, 1)] ?? null} frame={FRAME.gold} reduced={reduced} />
+    </>
+  )
+
+  return (
+    <div className="relative min-w-0 self-center overflow-hidden px-4 py-8" aria-hidden="true">
+      <style>{`
+        @keyframes hero-bar { from { width: 0; } to { width: 100%; } }
+        .hero-bar { width: 0; animation-name: hero-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
+        @keyframes hero-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        @media (prefers-reduced-motion: reduce) {
+          .hero-bar, .hero-bob { animation: none !important; }
+        }
+      `}</style>
+      <div className="relative mx-auto aspect-[560/420] w-full max-w-[480px]" style={{ willChange: "transform" }}>
+        {from != null && (
+          <div className="absolute inset-0" style={slideMotion("out", dir, phase, 80)}>
+            {canvas(from)}
+          </div>
+        )}
+        <div className="absolute inset-0" style={from != null ? slideMotion("in", dir, phase, 80) : undefined}>
+          {canvas(slide)}
+        </div>
       </div>
     </div>
   )
@@ -340,12 +492,10 @@ function ArtFrame({
   skin,
   frame,
   reduced,
-  slide,
 }: {
   skin: ArtCard | null
   frame: (typeof FRAME)[keyof typeof FRAME]
   reduced: boolean
-  slide: number
 }) {
   return (
     <div
@@ -363,26 +513,26 @@ function ArtFrame({
         className={cn("h-full", !reduced && "hero-bob")}
         style={reduced ? undefined : { animation: `hero-bob 7s ease-in-out ${frame.delay} infinite` }}
       >
-      <div
-        className="h-full overflow-hidden rounded-[18px] border-[2.5px]"
-        style={{ background: frame.fill, borderColor: frame.stroke }}
-      >
-      <div key={slide} className={cn("flex h-full flex-col p-1", !reduced && "hero-fade")}>
-        {skin ? (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={skin.image} alt="" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 object-contain p-1" />
-            <p className="truncate px-1 text-[9px] leading-3 text-[#EEF0F7]">{skin.name}</p>
-            {skin.price != null && <p className="truncate px-1 text-[9px] font-semibold leading-3 text-[#B4BAD0]">{formatPrice(skin.price)}</p>}
-          </>
-        ) : (
-          <svg viewBox="0 0 150 108" className="h-full w-full">
-            <rect x="57" y="28" width="36" height="36" rx="4" fill={frame.gem} transform="rotate(45 75 46)" />
-            <rect x="48" y="80" width="42" height="4" rx="2" fill={frame.dash} />
-          </svg>
-        )}
-      </div>
-      </div>
+        <div
+          className="flex h-full flex-col overflow-hidden rounded-[18px] border-[2.5px] p-1.5"
+          style={{ background: frame.fill, borderColor: frame.stroke }}
+        >
+          {skin ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={skin.image} alt="" referrerPolicy="no-referrer" className="min-h-0 w-full flex-1 object-contain" />
+              <div className="px-0.5" style={{ transform: `rotate(${-frame.rotate}deg)` }}>
+                <p className="truncate text-[11px] font-semibold leading-[13px] text-[#EEF0F7]">{skin.name}</p>
+                {skin.price != null && <p className="truncate text-[12px] font-bold leading-[14px] text-[#EEF0F7]">{formatPrice(skin.price)}</p>}
+              </div>
+            </>
+          ) : (
+            <svg viewBox="0 0 150 108" className="h-full w-full">
+              <rect x="57" y="28" width="36" height="36" rx="4" fill={frame.gem} transform="rotate(45 75 46)" />
+              <rect x="48" y="80" width="42" height="4" rx="2" fill={frame.dash} />
+            </svg>
+          )}
+        </div>
       </div>
     </div>
   )

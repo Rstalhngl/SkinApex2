@@ -36,7 +36,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "home.slideFeeHero": "Only {fee} on every completed sale.",
     "home.slideFeeHeroBody": "List your skins at your own price and keep the rest.",
     "home.slideSafeKicker": "Safe trades",
-    "home.slideSafeHero": "Delivered in {hours} hours or refunded.",
+    "home.slideSafeHero": "Delivered in {hours} hours, or refunded.",
     "home.slideSafeHeroBody": "The seller has a {hours}-hour window to send the Steam trade. If it is not delivered, the buyer is refunded.",
     "home.slideLoginKicker": "Steam login",
     "home.slideLoginHero": "No separate account needed.",
