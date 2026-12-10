@@ -25,7 +25,16 @@ export type DepositRecord = {
   actuallyPaid: number | null
   status: DepositStatus
   credited: boolean
+  /** Wallet currency (TRY) added to the shopping balance. */
   creditedAmount: number | null
+  /** Confirmed USD used for the conversion. Set even when the rate was missing. */
+  creditedUsd: number | null
+  /** TRY per 1 USD from the live Frankfurter quote. */
+  fxRate: number | null
+  fxQuotedAt: number | null
+  /** Finished payment waiting for a live rate. Not a 1:1 credit. */
+  fxPending: boolean
+  overCap: boolean
   createdAt: number
   updatedAt: number
 }
@@ -160,8 +169,9 @@ export function planDepositUpdate(
       next: {
         ...next,
         status: received.over ? "needs_review" : "finished",
-        credited: true,
-        creditedAmount: received.usd,
+        credited: false,
+        creditedAmount: row.creditedAmount,
+        overCap: received.over || row.overCap,
       },
       creditUsd: received.usd,
     }

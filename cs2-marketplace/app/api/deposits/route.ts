@@ -7,6 +7,7 @@ import {
   latestDepositAt,
   listDepositsForUser,
   markDepositFailed,
+  settleFxPending,
 } from "@/lib/deposits-store"
 import {
   createNowpaymentsInvoice,
@@ -45,7 +46,10 @@ function present(row: DepositRecord) {
     priceAmount: row.priceAmount,
     priceCurrency: row.priceCurrency,
     creditedAmount: row.creditedAmount,
-    status: depositUiStatus(row),
+    creditedUsd: row.creditedUsd,
+    fxRate: row.fxRate,
+    fxPending: row.fxPending,
+    status: row.fxPending && !row.credited ? "confirming" : depositUiStatus(row),
     createdAt: row.createdAt,
   }
 }
@@ -54,7 +58,11 @@ export async function GET() {
   const session = await requireSession()
   if (!isSession(session)) return session
   const rows = await listDepositsForUser(session.steamId)
-  return NextResponse.json({ deposits: rows.map(present) })
+  const settled = await Promise.all(rows.map(async (row) => {
+    if (!row.fxPending) return row
+    return (await settleFxPending(row.id)) ?? row
+  }))
+  return NextResponse.json({ deposits: settled.map(present) })
 }
 
 export async function POST(req: Request) {

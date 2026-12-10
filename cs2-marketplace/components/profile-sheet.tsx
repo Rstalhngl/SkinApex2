@@ -67,7 +67,7 @@ function ProfileTab() {
   const { steamProfile, wallet, withdrawableBalance, isLoggedIn, balanceHidden, toggleBalanceHidden } = useMarket()
   const [transactions, setTransactions] = useState<WalletTransaction[]>([])
   const [withdrawals, setWithdrawals] = useState<WithdrawalRecord[]>([])
-  const [deposits, setDeposits] = useState<{ id: string; priceAmount: number; status: string; createdAt: number }[]>([])
+  const [deposits, setDeposits] = useState<{ id: string; priceAmount: number; creditedAmount: number | null; status: string; createdAt: number }[]>([])
 
   const withdrawable = Math.max(0, Math.round(withdrawableBalance * 100) / 100)
   const deposited = Math.max(0, Math.round((wallet - withdrawable) * 100) / 100)
@@ -81,7 +81,7 @@ function ProfileTab() {
     void fetchWithdrawals(10).then(setWithdrawals)
     void fetch("/api/deposits", { credentials: "same-origin" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { deposits?: { id: string; priceAmount: number; status: string; createdAt: number }[] } | null) => {
+      .then((data: { deposits?: { id: string; priceAmount: number; creditedAmount: number | null; status: string; createdAt: number }[] } | null) => {
         setDeposits(Array.isArray(data?.deposits) ? data.deposits : [])
       })
       .catch(() => setDeposits([]))
@@ -172,7 +172,9 @@ function ProfileTab() {
               <li key={row.id} className="flex items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">{formatWithdrawDate(row.createdAt)}</span>
                 <span className="font-semibold text-foreground">
-                  {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(row.priceAmount)}
+                  {row.creditedAmount != null
+                    ? formatPrice(row.creditedAmount)
+                    : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(row.priceAmount)}
                 </span>
                 <span className="text-muted-foreground">{t(`deposit.status.${row.status === "needs_support" ? "needsSupport" : row.status === "confirming" ? "confirming" : row.status === "credited" ? "credited" : row.status === "expired" ? "expired" : row.status === "failed" ? "failed" : "waiting"}`)}</span>
               </li>

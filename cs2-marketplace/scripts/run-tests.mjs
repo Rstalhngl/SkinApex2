@@ -595,12 +595,22 @@ test("nowpayments signature, credit once, and deposit limits", async () => {
     }
   }
 
+  const fx = await import(pathToFileURL(join(root, "lib/fx-rate.ts")).href)
+  const display = await import(pathToFileURL(join(root, "lib/display-fx.ts")).href)
+  const money = await import(pathToFileURL(join(root, "lib/money.ts")).href)
+  const sampleRate = 45.96
+  const expectedTry = fx.walletTryFromUsd(10, 1 / sampleRate)
+  assert.equal(expectedTry, 459.6)
+
   store.useMemoryDepositStore()
   let credits = 0
-  store.setDepositCreditForTests(async () => {
+  let balance = 0
+  store.setDepositCreditForTests(async (_steamId, amountTry) => {
     credits += 1
+    balance = money.roundMoney(balance + amountTry)
     await new Promise((resolve) => setTimeout(resolve, 30))
   })
+  fx.setLiveFxForTests({ tryPerUsd: sampleRate })
   try {
     const row = await store.insertDeposit("76561198000000000", 10)
     const finished = {
@@ -611,12 +621,50 @@ test("nowpayments signature, credit once, and deposit limits", async () => {
       price_amount: 10,
       order_id: row.orderId,
     }
-    await Promise.all([
+    const [first, second] = await Promise.all([
       store.applyProviderPayment(row.orderId, finished),
       store.applyProviderPayment(row.orderId, finished),
     ])
-    await store.applyProviderPayment(row.orderId, finished)
+    const third = await store.applyProviderPayment(row.orderId, finished)
     assert.equal(credits, 1)
+    const saved = [first, second, third].map((item) => item.deposit).find((item) => item?.credited)
+    assert.equal(saved.creditedAmount, expectedTry)
+    assert.equal(saved.creditedUsd, 10)
+    assert.equal(saved.fxRate, sampleRate)
+    assert.equal(balance, saved.creditedAmount)
+    assert.equal(display.formatTryAmount(balance, "TRY"), display.formatTryAmount(saved.creditedAmount, "TRY"))
+
+    fx.setLiveFxForTests(null)
+    const missing = await store.insertDeposit("76561198000000000", 10)
+    const missingResult = await store.applyProviderPayment(missing.orderId, {
+      ...finished,
+      payment_id: "missing-rate",
+      order_id: missing.orderId,
+    })
+    assert.equal(credits, 1)
+    assert.equal(missingResult.fxPending, true)
+    assert.equal(missingResult.deposit.credited, false)
+    assert.equal(missingResult.deposit.status, "needs_review")
+    assert.equal(missingResult.deposit.creditedUsd, 10)
+    assert.equal(missingResult.deposit.fxRate, null)
+
+    fx.setLiveFxForTests({ tryPerUsd: sampleRate, quotedAt: Date.now() - fx.FX_MAX_AGE_MS - 1000 })
+    const stale = await store.insertDeposit("76561198000000000", 10)
+    const staleResult = await store.applyProviderPayment(stale.orderId, {
+      ...finished,
+      payment_id: "stale-rate",
+      order_id: stale.orderId,
+    })
+    assert.equal(credits, 1)
+    assert.equal(staleResult.deposit.credited, false)
+    assert.equal(staleResult.deposit.fxPending, true)
+
+    fx.setLiveFxForTests({ tryPerUsd: sampleRate })
+    const retried = await store.settleFxPending(missing.id)
+    assert.equal(credits, 2)
+    assert.equal(retried.creditedAmount, expectedTry)
+    assert.equal(balance, money.roundMoney(expectedTry * 2))
+    assert.equal(display.formatTryAmount(balance, "TRY"), display.formatTryAmount(money.roundMoney(expectedTry * 2), "TRY"))
 
     const partial = await store.insertDeposit("76561198000000000", 10)
     const partialResult = await store.applyProviderPayment(partial.orderId, {
@@ -626,7 +674,7 @@ test("nowpayments signature, credit once, and deposit limits", async () => {
       actually_paid: 0.4,
       order_id: partial.orderId,
     })
-    assert.equal(credits, 1)
+    assert.equal(credits, 2)
     assert.equal(partialResult.deposit.status, "needs_review")
     assert.equal(partialResult.deposit.credited, false)
 
@@ -640,7 +688,7 @@ test("nowpayments signature, credit once, and deposit limits", async () => {
       assert.equal(result.deposit.credited, false)
       assert.equal(result.deposit.status, status)
     }
-    assert.equal(credits, 1)
+    assert.equal(credits, 2)
 
     const refund = settle.planDepositUpdate(partialResult.deposit, { payment_status: "refunded" }, Date.now())
     const creditedRow = { ...partialResult.deposit, credited: true, creditedAmount: 10, status: "finished" }
@@ -651,5 +699,6 @@ test("nowpayments signature, credit once, and deposit limits", async () => {
     assert.equal(refunded.next.credited, true)
   } finally {
     store.setDepositCreditForTests(null)
+    fx.clearLiveFxForTests()
   }
 })

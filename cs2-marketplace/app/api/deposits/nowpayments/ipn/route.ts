@@ -58,6 +58,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "provider_down" }, { status: 503 })
   }
 
-  await applyProviderPayment(orderId, payment, payload)
+  const result = await applyProviderPayment(orderId, payment, payload)
+  if (result.fxPending) return NextResponse.json({ error: "fx_unavailable" }, { status: 503 })
   return NextResponse.json({ ok: true })
 }

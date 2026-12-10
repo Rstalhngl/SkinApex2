@@ -14,7 +14,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { headerPanelClass } from "@/components/header-panel"
+import { walletTryFromUsd } from "@/lib/fx-rate"
 import { useI18n } from "@/lib/i18n"
+import { formatPrice } from "@/lib/skins"
 
 const PRESETS = [10, 25, 50, 100]
 
@@ -23,6 +25,8 @@ type UiStatus = "waiting" | "confirming" | "credited" | "expired" | "failed" | "
 type DepositView = {
   id: string
   priceAmount: number
+  creditedAmount: number | null
+  fxPending: boolean
   status: UiStatus
   invoiceUrl?: string
 }
@@ -44,6 +48,7 @@ export function DepositDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deposit, setDeposit] = useState<DepositView | null>(null)
+  const [tryPerUsd, setTryPerUsd] = useState<number | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -52,6 +57,12 @@ export function DepositDialog({
       .then((r) => r.json())
       .then((d: { cryptoDeposits?: boolean }) => setEnabled(Boolean(d.cryptoDeposits)))
       .catch(() => setEnabled(false))
+    void fetch("/api/exchange-rate")
+      .then((r) => r.json())
+      .then((d: { source?: string; rate?: number }) => {
+        setTryPerUsd(d.source === "live" && d.rate && d.rate > 1 ? d.rate : null)
+      })
+      .catch(() => setTryPerUsd(null))
   }, [open])
 
   useEffect(() => {
@@ -61,10 +72,21 @@ export function DepositDialog({
     const tick = async () => {
       const res = await fetch(`/api/deposits/${deposit.id}`, { credentials: "same-origin" })
       if (!res.ok || stop) return
-      const data = await res.json().catch(() => null) as { deposit?: { status?: UiStatus } } | null
-      const status = data?.deposit?.status
-      if (!status || stop) return
-      setDeposit((current) => (!current || current.status === status ? current : { ...current, status }))
+      const data = await res.json().catch(() => null) as { deposit?: { status?: UiStatus; creditedAmount?: number | null; fxPending?: boolean } } | null
+      const next = data?.deposit
+      if (!next?.status || stop) return
+      setDeposit((current) => {
+        if (!current) return current
+        if (current.status === next.status && current.creditedAmount === (next.creditedAmount ?? null) && current.fxPending === Boolean(next.fxPending)) {
+          return current
+        }
+        return {
+          ...current,
+          status: next.status,
+          creditedAmount: next.creditedAmount ?? null,
+          fxPending: Boolean(next.fxPending),
+        }
+      })
     }
     const timer = window.setInterval(() => { void tick() }, 4000)
     return () => {
@@ -84,7 +106,15 @@ export function DepositDialog({
         credentials: "same-origin",
         body: JSON.stringify({ amountUsd: value }),
       })
-      const data = await res.json().catch(() => ({})) as { error?: string; id?: string; invoiceUrl?: string; status?: UiStatus; priceAmount?: number }
+      const data = await res.json().catch(() => ({})) as {
+        error?: string
+        id?: string
+        invoiceUrl?: string
+        status?: UiStatus
+        priceAmount?: number
+        creditedAmount?: number | null
+        fxPending?: boolean
+      }
       if (!res.ok || !data.id) {
         const code = data.error
         if (code === "below_minimum") setError(t("deposit.error.minimum"))
@@ -98,6 +128,8 @@ export function DepositDialog({
       const next: DepositView = {
         id: data.id,
         priceAmount: data.priceAmount ?? value,
+        creditedAmount: data.creditedAmount ?? null,
+        fxPending: Boolean(data.fxPending),
         status: data.status ?? "waiting",
         invoiceUrl: data.invoiceUrl,
       }
@@ -110,6 +142,10 @@ export function DepositDialog({
     }
   }
 
+  const parsedAmount = Number.parseFloat(amount)
+  const estimate = tryPerUsd && Number.isFinite(parsedAmount) && parsedAmount > 0
+    ? walletTryFromUsd(parsedAmount, 1 / tryPerUsd)
+    : null
   const loading = enabled === null
   const disabled = enabled === false
   const statusKey = deposit?.status === "needs_support"
@@ -149,6 +185,14 @@ export function DepositDialog({
             <p className="rounded-[14px] border border-[#232839] bg-[#0B0D14] p-4 text-sm text-[#EEF0F7]">
               {t(statusKey)}
             </p>
+            {deposit.fxPending && (
+              <p className="text-xs leading-relaxed text-[#9AA1B5]">{t("deposit.rateWait")}</p>
+            )}
+            {deposit.status === "credited" && deposit.creditedAmount != null && (
+              <p className="text-sm font-semibold text-[#EEF0F7]">
+                {t("deposit.creditedLine", { amount: formatPrice(deposit.creditedAmount) })}
+              </p>
+            )}
             {deposit.invoiceUrl && deposit.status === "waiting" && (
               <a href={deposit.invoiceUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand">
                 {t("deposit.continue")}
@@ -184,6 +228,11 @@ export function DepositDialog({
               />
             </div>
             <p className="text-xs leading-relaxed text-[#9AA1B5]">{t("deposit.feeNote")}</p>
+            <p className="text-xs leading-relaxed text-[#9AA1B5]">
+              {estimate != null
+                ? t("deposit.estimate", { amount: formatPrice(estimate) })
+                : t("deposit.estimateUnavailable")}
+            </p>
             {error && <p className="text-sm text-destructive">{error}</p>}
           </div>
         )}

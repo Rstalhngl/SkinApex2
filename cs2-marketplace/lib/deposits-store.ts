@@ -14,6 +14,7 @@ import {
   type ProviderSnapshot,
 } from "@/lib/deposit-settle"
 import { logDeposit, stripSecretFields } from "@/lib/nowpayments"
+import { quoteTryForUsd } from "@/lib/fx-rate"
 
 const DATA_PATH = path.join(process.cwd(), "data", "deposits.json")
 
@@ -25,7 +26,7 @@ let creditImpl: CreditFn = async (steamId, usd, depositId, client) => {
     await creditDepositedInTx(client, steamId, usd, depositId)
     return
   }
-  const result = await creditWallet(steamId, usd, "deposit", depositId, "USD crypto deposit")
+  const result = await creditWallet(steamId, usd, "deposit", depositId, "Crypto deposit")
   if (!result.ok) throw new Error("credit_failed")
 }
 
@@ -42,7 +43,7 @@ export function setDepositCreditForTests(fn: CreditFn | null): void {
       await creditDepositedInTx(client, steamId, usd, depositId)
       return
     }
-    const result = await creditWallet(steamId, usd, "deposit", depositId, "USD crypto deposit")
+    const result = await creditWallet(steamId, usd, "deposit", depositId, "Crypto deposit")
     if (!result.ok) throw new Error("credit_failed")
   })
 }
@@ -65,6 +66,11 @@ type DepositRow = {
   status: DepositStatus
   credited: boolean
   credited_amount: string | null
+  credited_usd: string | null
+  fx_rate: string | null
+  fx_quoted_at: string | null
+  fx_pending: boolean
+  over_cap: boolean
   created_at: string
   updated_at: string
   raw_last_ipn: unknown
@@ -85,15 +91,31 @@ function fromRow(row: DepositRow): DepositRecord {
     status: row.status,
     credited: row.credited,
     creditedAmount: row.credited_amount == null ? null : Number(row.credited_amount),
+    creditedUsd: row.credited_usd == null ? null : Number(row.credited_usd),
+    fxRate: row.fx_rate == null ? null : Number(row.fx_rate),
+    fxQuotedAt: row.fx_quoted_at == null ? null : Number(row.fx_quoted_at),
+    fxPending: Boolean(row.fx_pending),
+    overCap: Boolean(row.over_cap),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
+  }
+}
+
+function complete(row: DepositRecord): DepositRecord {
+  return {
+    ...row,
+    creditedUsd: row.creditedUsd ?? null,
+    fxRate: row.fxRate ?? null,
+    fxQuotedAt: row.fxQuotedAt ?? null,
+    fxPending: row.fxPending ?? false,
+    overCap: row.overCap ?? false,
   }
 }
 
 async function readJson(): Promise<DepositRecord[]> {
   try {
     const parsed = JSON.parse(await fs.readFile(DATA_PATH, "utf8")) as { deposits?: DepositRecord[] }
-    return Array.isArray(parsed.deposits) ? parsed.deposits : []
+    return Array.isArray(parsed.deposits) ? parsed.deposits.map(complete) : []
   } catch {
     return []
   }
@@ -120,6 +142,11 @@ export async function insertDeposit(steamId: string, priceAmount: number): Promi
     status: "waiting",
     credited: false,
     creditedAmount: null,
+    creditedUsd: null,
+    fxRate: null,
+    fxQuotedAt: null,
+    fxPending: false,
+    overCap: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -131,8 +158,9 @@ export async function insertDeposit(steamId: string, priceAmount: number): Promi
     await query(
       `INSERT INTO deposits (
          id, steam_id, order_id, provider, provider_payment_id, price_amount, price_currency,
-         pay_currency, pay_amount, actually_paid, status, credited, credited_amount, created_at, updated_at
-       ) VALUES ($1,$2,$3,'nowpayments',NULL,$4,'usd',NULL,NULL,NULL,'waiting',FALSE,NULL,$5,$5)`,
+         pay_currency, pay_amount, actually_paid, status, credited, credited_amount, credited_usd,
+         fx_rate, fx_quoted_at, fx_pending, over_cap, created_at, updated_at
+       ) VALUES ($1,$2,$3,'nowpayments',NULL,$4,'usd',NULL,NULL,NULL,'waiting',FALSE,NULL,NULL,NULL,NULL,FALSE,FALSE,$5,$5)`,
       [record.id, record.steamId, record.orderId, record.priceAmount, record.createdAt],
     )
     return record
@@ -162,7 +190,7 @@ export async function listDepositsForUser(steamId: string): Promise<DepositRecor
   if (isDbEnabled()) {
     const res = await query<DepositRow>(
       `SELECT id, steam_id, order_id, provider, provider_payment_id, price_amount, price_currency,
-              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, created_at, updated_at, NULL AS raw_last_ipn
+              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, credited_usd, fx_rate, fx_quoted_at, fx_pending, over_cap, created_at, updated_at, NULL AS raw_last_ipn
        FROM deposits WHERE steam_id = $1 ORDER BY created_at DESC LIMIT 50`,
       [steamId],
     )
@@ -182,7 +210,7 @@ export async function listDepositsNeedingReview(): Promise<DepositRecord[]> {
   if (isDbEnabled()) {
     const res = await query<DepositRow>(
       `SELECT id, steam_id, order_id, provider, provider_payment_id, price_amount, price_currency,
-              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, created_at, updated_at, NULL AS raw_last_ipn
+              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, credited_usd, fx_rate, fx_quoted_at, fx_pending, over_cap, created_at, updated_at, NULL AS raw_last_ipn
        FROM deposits WHERE status = 'needs_review' ORDER BY updated_at DESC LIMIT 100`,
     )
     return res.rows.map(fromRow)
@@ -195,7 +223,7 @@ async function getDeposit(id: string): Promise<DepositRecord | null> {
   if (isDbEnabled()) {
     const res = await query<DepositRow>(
       `SELECT id, steam_id, order_id, provider, provider_payment_id, price_amount, price_currency,
-              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, created_at, updated_at, NULL AS raw_last_ipn
+              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, credited_usd, fx_rate, fx_quoted_at, fx_pending, over_cap, created_at, updated_at, NULL AS raw_last_ipn
        FROM deposits WHERE id = $1`,
       [id],
     )
@@ -209,13 +237,33 @@ export async function findDepositByOrderId(orderId: string): Promise<DepositReco
   if (isDbEnabled()) {
     const res = await query<DepositRow>(
       `SELECT id, steam_id, order_id, provider, provider_payment_id, price_amount, price_currency,
-              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, created_at, updated_at, NULL AS raw_last_ipn
+              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, credited_usd, fx_rate, fx_quoted_at, fx_pending, over_cap, created_at, updated_at, NULL AS raw_last_ipn
        FROM deposits WHERE order_id = $1`,
       [orderId],
     )
     return res.rows[0] ? fromRow(res.rows[0]) : null
   }
   return (await readJson()).find((row) => row.orderId === orderId) ?? null
+}
+
+function depositParams(row: DepositRecord, raw: unknown): unknown[] {
+  return [
+    row.id,
+    row.providerPaymentId,
+    row.payCurrency,
+    row.payAmount,
+    row.actuallyPaid,
+    row.status,
+    row.credited,
+    row.creditedAmount,
+    row.creditedUsd,
+    row.fxRate,
+    row.fxQuotedAt,
+    row.fxPending,
+    row.overCap,
+    row.updatedAt,
+    raw == null ? null : JSON.stringify(raw),
+  ]
 }
 
 async function writeRecord(client: PoolClient | null, row: DepositRecord, raw: unknown): Promise<void> {
@@ -227,20 +275,10 @@ async function writeRecord(client: PoolClient | null, row: DepositRecord, raw: u
     await client.query(
       `UPDATE deposits SET
          provider_payment_id = $2, pay_currency = $3, pay_amount = $4, actually_paid = $5,
-         status = $6, credited = $7, credited_amount = $8, updated_at = $9, raw_last_ipn = $10::jsonb
+         status = $6, credited = $7, credited_amount = $8, credited_usd = $9, fx_rate = $10,
+         fx_quoted_at = $11, fx_pending = $12, over_cap = $13, updated_at = $14, raw_last_ipn = $15::jsonb
        WHERE id = $1`,
-      [
-        row.id,
-        row.providerPaymentId,
-        row.payCurrency,
-        row.payAmount,
-        row.actuallyPaid,
-        row.status,
-        row.credited,
-        row.creditedAmount,
-        row.updatedAt,
-        raw == null ? null : JSON.stringify(raw),
-      ],
+      depositParams(row, raw),
     )
     return
   }
@@ -248,20 +286,10 @@ async function writeRecord(client: PoolClient | null, row: DepositRecord, raw: u
     await query(
       `UPDATE deposits SET
          provider_payment_id = $2, pay_currency = $3, pay_amount = $4, actually_paid = $5,
-         status = $6, credited = $7, credited_amount = $8, updated_at = $9, raw_last_ipn = $10::jsonb
+         status = $6, credited = $7, credited_amount = $8, credited_usd = $9, fx_rate = $10,
+         fx_quoted_at = $11, fx_pending = $12, over_cap = $13, updated_at = $14, raw_last_ipn = $15::jsonb
        WHERE id = $1`,
-      [
-        row.id,
-        row.providerPaymentId,
-        row.payCurrency,
-        row.payAmount,
-        row.actuallyPaid,
-        row.status,
-        row.credited,
-        row.creditedAmount,
-        row.updatedAt,
-        raw == null ? null : JSON.stringify(raw),
-      ],
+      depositParams(row, raw),
     )
     return
   }
@@ -288,7 +316,7 @@ async function mutateDeposit(
   return withTransaction(async (client) => {
     const res = await client.query<DepositRow>(
       `SELECT id, steam_id, order_id, provider, provider_payment_id, price_amount, price_currency,
-              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, created_at, updated_at, raw_last_ipn
+              pay_currency, pay_amount, actually_paid, status, credited, credited_amount, credited_usd, fx_rate, fx_quoted_at, fx_pending, over_cap, created_at, updated_at, raw_last_ipn
        FROM deposits WHERE id = $1 FOR UPDATE`,
       [id],
     )
@@ -299,42 +327,100 @@ async function mutateDeposit(
   })
 }
 
+function notifyCredited(saved: DepositRecord): void {
+  if (memory) return
+  const amount = saved.creditedAmount ?? 0
+  void addUserNotification(
+    saved.steamId,
+    "deposit_credited",
+    `Kripto yatırımınız hesabınıza eklendi: ${amount} TRY`,
+    { emailSubject: `Kripto yatırımınız eklendi: ${amount} TRY` },
+  ).catch((err) => {
+    logDeposit("notify_failed", { depositId: saved.id, orderId: saved.orderId, reason: err instanceof Error ? err.name : "error" })
+  })
+}
+
 export async function applyProviderPayment(
   orderId: string,
   payment: ProviderSnapshot,
   rawIpn?: unknown,
-): Promise<{ creditedNow: boolean; deposit: DepositRecord | null }> {
+): Promise<{ creditedNow: boolean; fxPending: boolean; deposit: DepositRecord | null }> {
   const existing = await findDepositByOrderId(orderId)
   if (!existing) {
     logDeposit("unknown_order", { orderId })
-    return { creditedNow: false, deposit: null }
+    return { creditedNow: false, fxPending: false, deposit: null }
   }
   if (payment.order_id && payment.order_id !== existing.orderId) {
     logDeposit("order_mismatch", { depositId: existing.id, orderId: existing.orderId })
-    return { creditedNow: false, deposit: existing }
+    return { creditedNow: false, fxPending: false, deposit: existing }
   }
+  const preview = planDepositUpdate(existing, payment, Date.now())
+  const quote = preview.creditUsd != null && !existing.credited ? await quoteTryForUsd(preview.creditUsd) : null
   let creditedNow = false
+  let fxPending = false
   const saved = await mutateDeposit(existing.id, async (row, client) => {
     const plan = planDepositUpdate(row, payment, Date.now())
     if (plan.creditUsd != null && !row.credited) {
-      await creditImpl(row.steamId, plan.creditUsd, row.id, client ?? undefined)
+      const quoted = quote && plan.creditUsd === preview.creditUsd ? quote : null
+      if (!quoted) {
+        fxPending = true
+        logDeposit("fx_unavailable", { depositId: row.id, orderId: row.orderId })
+        return {
+          ...plan.next,
+          status: "needs_review",
+          credited: false,
+          creditedAmount: null,
+          creditedUsd: plan.creditUsd,
+          fxRate: null,
+          fxQuotedAt: null,
+          fxPending: true,
+          overCap: plan.next.status === "needs_review" || row.overCap,
+        }
+      }
+      await creditImpl(row.steamId, quoted.tryAmount, row.id, client ?? undefined)
       creditedNow = true
-      logDeposit("credited", { depositId: row.id, orderId: row.orderId, amountUsd: plan.creditUsd })
-      return plan.next
+      logDeposit("credited", { depositId: row.id, orderId: row.orderId, amountTry: quoted.tryAmount, usd: plan.creditUsd })
+      return {
+        ...plan.next,
+        credited: true,
+        creditedAmount: quoted.tryAmount,
+        creditedUsd: plan.creditUsd,
+        fxRate: quoted.tryPerUsd,
+        fxQuotedAt: quoted.quotedAt,
+        fxPending: false,
+        overCap: plan.next.status === "needs_review",
+      }
     }
     logDeposit("status", { depositId: row.id, orderId: row.orderId, status: plan.next.status })
     return { ...plan.next, credited: row.credited, creditedAmount: row.creditedAmount }
   }, rawIpn == null ? undefined : stripSecretFields(rawIpn))
-  if (creditedNow && saved && !memory) {
-    const amount = saved.creditedAmount ?? 0
-    await addUserNotification(
-      saved.steamId,
-      "deposit_credited",
-      `Kripto yatırımınız hesabınıza eklendi: ${amount} USD`,
-      { emailSubject: `Kripto yatırımınız eklendi: ${amount} USD` },
-    ).catch((err) => {
-      logDeposit("notify_failed", { depositId: saved.id, orderId: saved.orderId, reason: err instanceof Error ? err.name : "error" })
-    })
-  }
-  return { creditedNow, deposit: saved }
+  if (creditedNow && saved) notifyCredited(saved)
+  return { creditedNow, fxPending: fxPending && !creditedNow, deposit: saved }
+}
+
+/** Second chance for a finished payment that was held because the rate was missing. */
+export async function settleFxPending(id: string): Promise<DepositRecord | null> {
+  const existing = await getDeposit(id)
+  if (!existing || !existing.fxPending || existing.credited || existing.creditedUsd == null) return existing
+  const quote = await quoteTryForUsd(existing.creditedUsd)
+  if (!quote) return existing
+  let creditedNow = false
+  const saved = await mutateDeposit(existing.id, async (row, client) => {
+    if (!row.fxPending || row.credited || row.creditedUsd == null || row.creditedUsd !== existing.creditedUsd) return row
+    await creditImpl(row.steamId, quote.tryAmount, row.id, client ?? undefined)
+    creditedNow = true
+    logDeposit("credited", { depositId: row.id, orderId: row.orderId, amountTry: quote.tryAmount, usd: row.creditedUsd })
+    return {
+      ...row,
+      status: row.overCap ? "needs_review" : "finished",
+      credited: true,
+      creditedAmount: quote.tryAmount,
+      fxRate: quote.tryPerUsd,
+      fxQuotedAt: quote.quotedAt,
+      fxPending: false,
+      updatedAt: Date.now(),
+    }
+  })
+  if (creditedNow && saved) notifyCredited(saved)
+  return saved
 }
