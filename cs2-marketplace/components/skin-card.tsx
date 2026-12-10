@@ -147,7 +147,7 @@ export function SkinCard({
               <span className="block truncate text-[11px] text-muted-foreground">{skin.sellerName}</span>
             )}
           </div>
-          <span className="shrink-0 text-sm font-semibold text-[#C6F432]">{formatPrice(skin.price)}</span>
+          <span className="shrink-0 text-sm font-semibold text-brand">{formatPrice(skin.price)}</span>
         </div>
       </div>
 
@@ -155,7 +155,7 @@ export function SkinCard({
         {isMyListing ? (
           <Link
             href="/sell#active-listings"
-            className="flex min-h-11 w-full items-center justify-center rounded-[12px] border border-[#232839] bg-[#1A1F33] text-sm font-semibold text-[#C6F432]"
+            className="flex min-h-11 w-full items-center justify-center rounded-[12px] border border-[#232839] bg-[#1A1F33] text-sm font-semibold text-brand"
           >
             {t("sell.yourListing")}
           </Link>

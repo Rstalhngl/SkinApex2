@@ -21,4 +21,4 @@ export function SearchBarIcon({ className }: { className?: string }) {
 }
 
 export const searchBarIconBoxClass =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#C6F432]/35 bg-[#C6F432]/10 text-[#C6F432] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-brand/35 bg-brand/10 text-brand shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"

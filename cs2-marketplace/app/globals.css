@@ -16,8 +16,9 @@
   --secondary-foreground: #0b1220;
   --muted: #e8edf3;
   --muted-foreground: #64748b;
-  --accent: #dbeafe;
+  --accent-ui: #dbeafe;
   --accent-foreground: #0b1220;
+  --accent: #C6F432;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #d8e0ea;
@@ -59,8 +60,9 @@
   --secondary-foreground: #f1f5f9;
   --muted: #121824;
   --muted-foreground: #64748b;
-  --accent: #1b2436;
+  --accent-ui: #1b2436;
   --accent-foreground: #f1f5f9;
+  --accent: #C6F432;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --border: #161f30;
@@ -104,8 +106,9 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
+  --color-accent: var(--accent-ui);
   --color-accent-foreground: var(--accent-foreground);
+  --color-brand: var(--accent);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);

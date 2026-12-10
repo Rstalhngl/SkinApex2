@@ -18,11 +18,13 @@ const CARD = "flex min-h-[280px] w-[220px] shrink-0 flex-col rounded-[20px] bord
 
 export function HomeScreen({
   listings,
+  loading = false,
   onBrowse,
   onOpenListing,
   onSell,
 }: {
   listings: Skin[]
+  loading?: boolean
   onBrowse: () => void
   onOpenListing: (skin: Skin) => void
   onSell: () => void
@@ -42,7 +44,7 @@ export function HomeScreen({
         style={{ background: "linear-gradient(115deg, #1B1546 0%, #10132B 52%, #0B0D14 100%)" }}
       >
         <div className="flex flex-col justify-center px-6 py-10 md:px-12 md:py-14">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#C6F432]">{t("home.kicker")}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">{t("home.kicker")}</p>
           <h1 className="mt-4 max-w-lg whitespace-pre-line font-display text-4xl font-bold leading-[1.05] tracking-tight text-[#EEF0F7] md:text-6xl">
             {t(current.title, { fee })}
           </h1>
@@ -51,7 +53,7 @@ export function HomeScreen({
             <button
               type="button"
               onClick={onBrowse}
-              className="inline-flex min-h-11 items-center rounded-[14px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+              className="inline-flex min-h-11 items-center rounded-[14px] bg-brand px-5 text-sm font-bold text-[#0B0D14]"
             >
               {t("home.browse")}
             </button>
@@ -77,7 +79,7 @@ export function HomeScreen({
                   onClick={() => setSlide(index)}
                   className="inline-flex h-11 w-7 items-center justify-center"
                 >
-                  <span className={cn("h-1.5 rounded-full", index === slide ? "w-6 bg-[#C6F432]" : "w-4 bg-[#2E3552]")} />
+                  <span className={cn("h-1.5 rounded-full", index === slide ? "w-6 bg-brand" : "w-4 bg-[#2E3552]")} />
                 </button>
               ))}
             </div>
@@ -121,6 +123,18 @@ export function HomeScreen({
             </button>
           </div>
         </div>
+        {loading ? null : featured.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 rounded-[20px] border border-dashed border-[#3A4158] bg-[#12151F] px-6 py-10">
+            <p className="text-sm text-[#9AA1B5]">{t("home.sellHint")}</p>
+            <button
+              type="button"
+              onClick={onSell}
+              className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-5 text-sm font-bold text-[#0B0D14]"
+            >
+              {t("home.sell")}
+            </button>
+          </div>
+        ) : (
         <div ref={rowRef} className="flex items-stretch gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {featured.map((skin) => (
             <article key={skin.listingId ?? skin.id} className={CARD}>
@@ -130,11 +144,11 @@ export function HomeScreen({
               <p className="truncate text-xs text-[#9AA1B5]">{skin.type}</p>
               <p className="truncate font-display text-base font-bold text-[#EEF0F7]">{skin.title}</p>
               <div className="mt-4 flex items-center justify-between gap-2">
-                <p className="text-sm font-bold text-[#C6F432]">{formatPrice(skin.price)}</p>
+                <p className="text-sm font-bold text-brand">{formatPrice(skin.price)}</p>
                 <button
                   type="button"
                   onClick={() => onOpenListing(skin)}
-                  className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-4 text-sm font-bold text-[#0B0D14]"
+                  className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 text-sm font-bold text-[#0B0D14]"
                 >
                   {t("home.buy")}
                 </button>
@@ -147,7 +161,7 @@ export function HomeScreen({
               onClick={onSell}
               className="flex min-h-[280px] w-[220px] shrink-0 flex-col items-center justify-center gap-3 self-stretch rounded-[20px] border border-dashed border-[#3A4158] bg-[#12151F] px-5 py-8 text-center"
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#232839] text-[#C6F432]">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#232839] text-brand">
                 <Plus className="h-5 w-5" />
               </span>
               <span className="font-display text-base font-bold text-[#EEF0F7]">{t("home.sell")}</span>
@@ -155,6 +169,7 @@ export function HomeScreen({
             </button>
           )}
         </div>
+        )}
       </section>
     </div>
   )
@@ -167,7 +182,7 @@ function Info({ value, label, icon }: { value: string; label: string; icon: Reac
         <p className="font-display text-2xl font-bold text-[#EEF0F7]">{value}</p>
         <p className="mt-2 max-w-[12rem] text-sm leading-5 text-[#9AA1B5]">{label}</p>
       </div>
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#1A1F33] text-[#C6F432]">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-[#1A1F33] text-brand">
         {icon}
       </span>
     </div>
@@ -185,15 +200,15 @@ function HeroArt() {
       <svg viewBox="0 0 560 420" className="h-auto w-full max-w-[480px]">
         <polygon points={star(86, 78, 8)} fill="#EEF0F7" opacity="0.85" />
         <polygon points={star(470, 188, 7)} fill="#EEF0F7" opacity="0.7" />
-        <polygon points={star(280, 28, 11)} fill="#C6F432" />
+        <polygon points={star(280, 28, 11)} fill="var(--accent)" />
         <circle cx="150" cy="150" r="2" fill="#9AA1B5" />
         <circle cx="430" cy="96" r="2" fill="#9AA1B5" />
-        <circle cx="500" cy="250" r="1.6" fill="#C6F432" />
+        <circle cx="500" cy="250" r="1.6" fill="var(--accent)" />
 
         <polygon points="280,52 92,348 468,348" fill="none" stroke="#7C6CFF" strokeWidth="2" />
         <polygon points="280,104 138,322 422,322" fill="none" stroke="#A599FF" strokeWidth="1.6" opacity="0.85" />
-        <polygon points="280,176 198,304 362,304" fill="#0E1020" stroke="#C6F432" strokeWidth="7" strokeLinejoin="round" />
-        <polygon points="280,204 226,292 334,292" fill="#C6F432" />
+        <polygon points="280,176 198,304 362,304" fill="#0E1020" stroke="var(--accent)" strokeWidth="7" strokeLinejoin="round" />
+        <polygon points="280,204 226,292 334,292" fill="var(--accent)" />
 
         <g transform="translate(28,86) rotate(-14)">
           <rect width="150" height="108" rx="18" fill="#14182A" stroke="#4C6FFF" strokeWidth="2.5" />

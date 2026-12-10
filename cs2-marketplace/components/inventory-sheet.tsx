@@ -403,18 +403,21 @@ export function InventorySheet({ trigger }: InventorySheetProps) {
     try {
       const data = await fetchOwnInventory(steamId, forceRefresh)
       clearTimeout(watchdog)
-      if (data.error) {
-        setFetchError(data.error)
-        setInventoryItems([])
-        setTotal(0)
+      if (data.items.length > 0) {
+        setInventoryItems(data.items)
+        setTotal(data.total)
+        setFetchError(null)
         if (data.listingsClosed > 0) {
           toast.info(t("listings.closedPrivate", { count: data.listingsClosed }))
         }
+      } else if (data.error) {
+        setFetchError(data.error)
+        setInventoryItems([])
+        setTotal(0)
       } else {
         setInventoryItems(data.items)
         setTotal(data.total)
         setFetchError(null)
-        if (data.stale) toast.info(t("inventory.steamBusy"))
       }
     } catch {
       clearTimeout(watchdog)

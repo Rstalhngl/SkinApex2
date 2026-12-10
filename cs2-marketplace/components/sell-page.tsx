@@ -67,13 +67,18 @@ export function SellPage() {
     setError(null)
     try {
       const data = await fetchOwnInventory(steamId, force)
-      if (data.error) {
+      if (data.items.length > 0) {
+        setItems(data.items)
+        setError(null)
+        if (data.listingsClosed > 0) toast.info(t("listings.closedPrivate", { count: data.listingsClosed }))
+      } else if (data.error) {
         setError(data.error)
         setItems([])
+        if (data.error === "steam_busy" || data.error === "rate_limited") {
+          toast.info(t("inventory.steamBusy"))
+        }
       } else {
         setItems(data.items)
-        if (data.stale) toast.info(t("inventory.steamBusy"))
-        if (data.listingsClosed > 0) toast.info(t("listings.closedPrivate", { count: data.listingsClosed }))
       }
     } catch {
       setError("error")
@@ -206,7 +211,7 @@ export function SellPage() {
                   value={sort}
                   onChange={(event) => setSort(event.target.value as InventorySort)}
                   aria-label={t("filter.sortBy")}
-                  className="h-11 rounded-[12px] border border-[#C6F432]/40 bg-[#12151F] px-3 text-sm font-semibold text-[#C6F432]"
+                  className="h-11 rounded-[12px] border border-brand/40 bg-[#12151F] px-3 text-sm font-semibold text-brand"
                 >
                   <option value="price-desc">{t("sell.sortPriceHigh")}</option>
                   <option value="price-asc">{t("sell.sortPriceLow")}</option>
@@ -218,7 +223,7 @@ export function SellPage() {
               <div className="flex flex-col items-center gap-4 rounded-[20px] border border-[#232839] bg-[#12151F] px-6 py-16 text-center">
                 <Package className="h-10 w-10 text-[#9AA1B5]" />
                 <p className="max-w-md text-sm text-[#9AA1B5]">{t("empty.ctaLogin")}</p>
-                <button type="button" onClick={startSteamLogin} className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]">
+                <button type="button" onClick={startSteamLogin} className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-5 text-sm font-bold text-[#0B0D14]">
                   {t("header.loginSteam")}
                 </button>
               </div>
@@ -258,7 +263,7 @@ export function SellPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={listing.img || "/placeholder.svg"} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
                     <p className="truncate font-display text-base font-bold">{skinTitle(listing.name, listing.type)}</p>
-                    <p className="mt-2 text-sm font-bold text-[#C6F432]">{formatPrice(listing.priceTry)}</p>
+                    <p className="mt-2 text-sm font-bold text-brand">{formatPrice(listing.priceTry)}</p>
                     <div className="mt-4 flex flex-col gap-2">
                       <button
                         type="button"
@@ -310,14 +315,14 @@ function InventorySellCard({ item, onList }: { item: InventoryItem; onList: () =
       {price != null && (
         <div className="mt-2">
           <p className="text-[13px] text-[#B4BAD0]">{t("card.marketPrice")}</p>
-          <p className="text-sm font-bold text-[#C6F432]">{formatPrice(price)}</p>
+          <p className="text-sm font-bold text-brand">{formatPrice(price)}</p>
         </div>
       )}
       <button
         type="button"
         disabled={!item.tradable}
         onClick={onList}
-        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-[12px] bg-[#C6F432] px-3 text-sm font-bold text-[#0B0D14] disabled:cursor-not-allowed disabled:bg-[#232839] disabled:text-[#9AA1B5]"
+        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-[12px] bg-brand px-3 text-sm font-bold text-[#0B0D14] disabled:cursor-not-allowed disabled:bg-[#232839] disabled:text-[#9AA1B5]"
       >
         {item.tradable ? t("sell.listForSale") : t("inventory.locked")}
       </button>
@@ -369,7 +374,7 @@ function ListDialog({
           <Button variant="outline" className="min-h-11 border-[#232839]" onClick={onClose}>{t("order.cancel")}</Button>
           <Button
             disabled={priceNum <= 0 || saving}
-            className="min-h-11 bg-[#C6F432] font-bold text-[#0B0D14] hover:bg-[#C6F432]"
+            className="min-h-11 bg-brand font-bold text-[#0B0D14] hover:bg-brand"
             onClick={() => {
               setSaving(true)
               void onConfirm(priceNum).finally(() => setSaving(false))
@@ -417,7 +422,7 @@ function PriceDialog({
           <Button variant="outline" className="min-h-11 border-[#232839]" onClick={onClose}>{t("order.cancel")}</Button>
           <Button
             disabled={!listing || priceNum <= 0 || saving}
-            className="min-h-11 bg-[#C6F432] font-bold text-[#0B0D14] hover:bg-[#C6F432]"
+            className="min-h-11 bg-brand font-bold text-[#0B0D14] hover:bg-brand"
             onClick={() => {
               if (!listing) return
               setSaving(true)

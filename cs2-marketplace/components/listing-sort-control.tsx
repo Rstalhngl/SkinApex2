@@ -25,7 +25,7 @@ export function ListingSortControl({ sort, onChange, className }: ListingSortCon
       <SelectTrigger
         aria-label={t("filter.sortBy")}
         className={cn(
-          "h-8 w-[9.5rem] gap-1 rounded-md border border-[#C6F432]/35 bg-[#C6F432]/10 px-2 text-[11px] font-semibold text-[#C6F432] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-[#C6F432]/60 hover:bg-[#C6F432]/15 [&>svg]:text-[#C6F432]",
+          "h-8 w-[9.5rem] gap-1 rounded-md border border-brand/35 bg-brand/10 px-2 text-[11px] font-semibold text-brand shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-brand/60 hover:bg-brand/15 [&>svg]:text-brand",
           className,
         )}
       >

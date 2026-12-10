@@ -53,6 +53,11 @@ export function SiteHeader({
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [headerQuery, setHeaderQuery] = useState(search ?? "")
+
+  useEffect(() => {
+    if (search !== undefined) setHeaderQuery(search)
+  }, [search])
   const currentLang = LANGS.find((l) => l.code === lang) ?? LANGS[0]
 
   useEffect(() => setMounted(true), [])
@@ -77,13 +82,13 @@ export function SiteHeader({
   return (
     <>
       <header className="border-b border-[#232839] bg-[#0B0D14]">
-        <div className="mx-auto flex min-h-16 w-full max-w-[1296px] items-center gap-3 px-6">
+        <div className="mx-auto flex h-16 w-full max-w-[1296px] items-center gap-3 px-6">
         <button onClick={onResetFilters} className="group flex min-h-11 shrink-0 items-center gap-2" aria-label={t("header.home")}>
           <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-[12px] bg-[#12151F] ring-1 ring-inset ring-[#232839]">
             <svg viewBox="0 0 24 24" className="relative h-7 w-7" fill="none" aria-hidden="true">
               <defs>
                 <linearGradient id="apex-grad" x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#C6F432" />
+                  <stop stopColor="var(--accent)" />
                   <stop offset="1" stopColor="#8B7CFF" />
                 </linearGradient>
               </defs>
@@ -102,7 +107,7 @@ export function SiteHeader({
           aria-current={marketOn ? "page" : undefined}
           className={cn(
             "inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold",
-            marketOn ? "text-[#C6F432]" : "text-[#EEF0F7]",
+            marketOn ? "text-brand" : "text-[#EEF0F7]",
           )}
         >
           {t("header.market")}
@@ -112,17 +117,20 @@ export function SiteHeader({
           aria-current={sellOn ? "page" : undefined}
           className={cn(
             "inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold",
-            sellOn ? "text-[#C6F432]" : "text-[#9AA1B5] hover:text-[#EEF0F7]",
+            sellOn ? "text-brand" : "text-[#9AA1B5] hover:text-[#EEF0F7]",
           )}
         >
           {t("header.sell")}
         </Link>
-        {onSearch && (
-          <label className="relative mx-auto hidden min-h-11 min-w-0 flex-1 items-center md:flex">
+          <label className="relative mx-auto hidden h-11 min-w-0 flex-1 items-center md:flex">
             <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#9AA1B5]" />
             <input
-              value={search ?? ""}
-              onChange={(event) => onSearch(event.target.value)}
+              value={search ?? headerQuery}
+              onChange={(event) => {
+                const value = event.target.value
+                setHeaderQuery(value)
+                onSearch?.(value)
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return
                 const value = event.currentTarget.value.trim()
@@ -133,7 +141,6 @@ export function SiteHeader({
               className="h-11 w-full rounded-[14px] border border-[#232839] bg-[#12151F] pl-10 pr-3 text-sm text-[#EEF0F7] outline-none placeholder:text-[#9AA1B5]"
             />
           </label>
-        )}
 
         <div className="ml-auto flex items-center gap-2">
           {!isLoggedIn && (
@@ -186,13 +193,13 @@ export function SiteHeader({
           <div className="flex items-center gap-2">
             <WalletBalance
               amount={wallet}
-              className="text-sm font-semibold tabular-nums text-[#C6F432]"
+              className="text-sm font-semibold tabular-nums text-brand"
             />
             <button
               type="button"
               onClick={() => setDepositOpen(true)}
               aria-label={t("header.deposit")}
-              className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[#C6F432] text-[#0B0D14]"
+              className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-brand text-[#0B0D14]"
             >
               <Plus className="h-4 w-4" strokeWidth={2.75} />
             </button>
@@ -214,7 +221,7 @@ export function SiteHeader({
             <DropdownMenuContent align="end" className="w-56 border-border bg-card">
               <div className="px-2 py-1.5">
                 <p className="text-sm font-semibold text-foreground">{displayName}</p>
-                <WalletBalance amount={wallet} className="text-xs font-bold text-[#C6F432]" />
+                <WalletBalance amount={wallet} className="text-xs font-bold text-brand" />
               </div>
               <DropdownMenuSeparator className="bg-border" />
               <ProfileSheet trigger={
@@ -298,7 +305,7 @@ export function SiteHeader({
               <DropdownMenuSeparator className="bg-border" />
               <DropdownMenuItem
                 onClick={() => setDepositOpen(true)}
-                className="cursor-pointer text-[#C6F432] focus:bg-[#C6F432]/10 focus:text-[#C6F432]"
+                className="cursor-pointer text-brand focus:bg-brand/10 focus:text-brand"
               >
                 <Wallet className="h-4 w-4" />
                 {t("header.deposit")}

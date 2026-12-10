@@ -1,16 +1,18 @@
 "use client"
 
 import Link from "next/link"
+import { useMarket } from "@/components/market-provider"
 import { useI18n } from "@/lib/i18n"
 import { SUPPORT_EMAIL } from "@/lib/support-contact"
 
 export function SiteFooter() {
   const { t } = useI18n()
+  const { isLoggedIn } = useMarket()
 
   return (
     <footer className="border-t border-[#232839] px-6 py-8 text-center text-xs text-[#9AA1B5]">
       <div className="mx-auto mb-5 grid max-w-3xl gap-3 text-left sm:grid-cols-3 sm:text-center">
-        <p>{t("footer.trustSteam")}</p>
+        {!isLoggedIn && <p>{t("footer.trustSteam")}</p>}
         <p>{t("footer.trustDelivery")}</p>
         <p>
           {t("footer.trustSupport")}{" "}

@@ -81,7 +81,7 @@ export function FilterSidebar({
           step={500}
           value={[filters.priceMin, Math.min(filters.priceMax, PRICE_FILTER_MAX)]}
           onValueChange={([min, max]) => set({ priceMin: min, priceMax: max })}
-          className="[&_[data-slot=slider-range]]:bg-[#C6F432] [&_[data-slot=slider-thumb]]:border-[#C6F432]"
+          className="[&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:border-brand"
         />
         <div className="grid grid-cols-2 gap-2">
           <PriceField
@@ -117,8 +117,8 @@ export function FilterSidebar({
                 className={cn(
                   "rounded-md border px-2 py-1 text-[11px] font-medium transition-colors",
                   active
-                    ? "border-[#C6F432] bg-[#C6F432]/15 text-[#C6F432]"
-                    : "border-border bg-input text-[#B4BAD0] hover:border-[#C6F432]/40 hover:text-[#EEF0F7]",
+                    ? "border-brand bg-brand/15 text-brand"
+                    : "border-border bg-input text-[#B4BAD0] hover:border-brand/40 hover:text-[#EEF0F7]",
                 )}
               >
                 {presetLabel(preset.min, preset.max)}
@@ -178,7 +178,7 @@ export function FilterSidebar({
                 className={cn(
                   "flex min-h-8 items-center gap-2 rounded-md border px-2 py-1.5 text-left text-[13px] font-semibold transition-colors",
                   active
-                    ? "border-[#C6F432]/50 bg-[#C6F432]/10 text-[#B4BAD0]"
+                    ? "border-brand/50 bg-brand/10 text-[#B4BAD0]"
                     : "border-transparent text-[#B4BAD0] hover:bg-white/5",
                 )}
               >

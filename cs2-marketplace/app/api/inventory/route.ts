@@ -19,7 +19,7 @@ import { publishListingsChanged } from "@/lib/ws-publish"
 import { isSession, requireSession } from "@/lib/api-auth"
 
 const STEAM_IMG = "https://community.akamai.steamstatic.com/economy/image/"
-const INV_RESPONSE_CACHE_MS = 60_000
+const INV_RESPONSE_CACHE_MS = 5 * 60_000
 const INV_STALE_MAX_MS = 45 * 60_000
 const INV_SNAPSHOT_STALE_MAX_MS = 24 * 60 * 60_000
 const INV_LOAD_TIMEOUT_MS = 12_000

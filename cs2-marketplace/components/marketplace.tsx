@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { LifeBuoy, SlidersHorizontal, Tag } from "lucide-react"
 import { Input } from "@/components/ui/input"
@@ -230,8 +231,8 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
             setMyListingsOnly(false)
             if (view !== "home") router.push("/")
           }}
-          search={view === "home" ? search : undefined}
-          onSearch={view === "home" ? (value) => { setSearch(value); setVisibleCount(PAGE_SIZE) } : undefined}
+          search={search}
+          onSearch={(value) => { setSearch(value); setVisibleCount(PAGE_SIZE) }}
           onShowMyListings={() => {
             if (!steamProfile?.steamId) {
               toast.error(t("offer.loginRequired"))
@@ -264,6 +265,7 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
       {view === "home" ? (
         <HomeScreen
           listings={allSkins}
+          loading={loading}
           onBrowse={() => router.push("/market")}
           onOpenListing={(skin) => {
             const id = skin.listingId ?? skin.id
@@ -418,6 +420,17 @@ export function Marketplace({ view = "home" }: { view?: "home" | "market" }) {
                   />
                 ))}
               </div>
+              {visible.length < 8 && (
+                <div className="flex flex-col items-start gap-3 pt-2">
+                  <p className="text-sm text-[#9AA1B5]">{t("market.moreItems")}</p>
+                  <Link
+                    href="/sell"
+                    className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-5 text-sm font-bold text-[#0B0D14]"
+                  >
+                    {t("market.listYours")}
+                  </Link>
+                </div>
+              )}
               {hasMore && (
                 <div className="flex flex-col items-center gap-2 pt-4">
                   <p className="text-xs text-muted-foreground">

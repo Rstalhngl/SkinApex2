@@ -145,9 +145,9 @@ export function LiveTicker({ alignWithListings = false }: { alignWithListings?: 
   }, [enqueue, markSeen, t])
 
   return (
-    <div className="overflow-hidden border-b border-[#232839] bg-[#0B0D14]">
+    <div className="box-border h-9 shrink-0 overflow-hidden border-b border-[#232839] bg-[#0B0D14]">
       <div className={cn(
-        "relative mx-auto flex min-h-[36px] w-full max-w-[1296px] items-center gap-4 px-6 py-2",
+        "relative mx-auto flex h-full w-full max-w-[1296px] items-center gap-4 px-6",
         alignWithListings && "md:pl-[calc(1.5rem+260px+1.5rem)]",
       )}>
       <div data-live-sales className="flex shrink-0 items-center gap-1.5 rounded bg-success/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-success">

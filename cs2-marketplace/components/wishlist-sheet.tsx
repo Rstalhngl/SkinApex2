@@ -78,7 +78,7 @@ export function WishlistSheet() {
             <div className="flex justify-center pb-4">
               <Link
                 href="/market"
-                className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+                className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-5 text-sm font-bold text-[#0B0D14]"
               >
                 {t("empty.browseMarket")}
               </Link>
@@ -90,7 +90,7 @@ export function WishlistSheet() {
             <p className="text-sm text-muted-foreground">{t("wishlist.empty")}</p>
             <Link
               href="/market"
-              className="inline-flex min-h-11 items-center rounded-[12px] bg-[#C6F432] px-5 text-sm font-bold text-[#0B0D14]"
+              className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-5 text-sm font-bold text-[#0B0D14]"
             >
               {t("empty.browseMarket")}
             </Link>
@@ -182,7 +182,7 @@ export function WishlistSheet() {
                 "min-h-11 w-full font-semibold disabled:opacity-100",
                 wishedListings.length === 0
                   ? "bg-[#232839] text-[#9AA1B5] hover:bg-[#232839]"
-                  : "bg-[#C6F432] text-[#0B0D14] hover:bg-[#C6F432]/90",
+                  : "bg-brand text-[#0B0D14] hover:bg-brand/90",
               )}
             >
               {t("cart.checkout")}

@@ -17,7 +17,7 @@ export interface InventoryClientResult {
   listingsClosed: number
 }
 
-const MEMORY_MS = 2 * 60_000
+const MEMORY_MS = 5 * 60_000
 const memory = new Map<string, { at: number; items: InventoryItem[]; total: number }>()
 const inflight = new Map<string, Promise<InventoryClientResult>>()
 
@@ -51,10 +51,14 @@ async function requestInventory(steamId: string, refresh: boolean): Promise<Inve
       signal: controller.signal,
       credentials: "same-origin",
     })
+    const remembered = () => {
+      const hit = memory.get(steamId)
+      return hit && hit.items.length > 0 ? result(null, hit.items, hit.total, true) : null
+    }
     if (res.status === 401) return result("unauthorized")
     if (res.status === 403) return result("forbidden")
-    if (res.status === 429) return result("rate_limited")
-    if (!res.ok) return result("error")
+    if (res.status === 429) return remembered() ?? result("rate_limited")
+    if (!res.ok) return remembered() ?? result("error")
 
     const data = await res.json() as {
       items?: unknown
@@ -67,6 +71,12 @@ async function requestInventory(steamId: string, refresh: boolean): Promise<Inve
     const total = typeof data.total === "number" ? data.total : items.length
     const listingsClosed = typeof data.listingsClosed === "number" ? data.listingsClosed : 0
     if (data.error === "private") return result("private", [], 0, false, listingsClosed)
+    if (items.length > 0 || !data.error) {
+      memory.set(steamId, { at: Date.now(), items, total })
+      return result(null, items, total, Boolean(data.stale))
+    }
+    const cached = remembered()
+    if (cached) return cached
     if (data.error === "timeout") return result("timeout")
     if (
       data.error === "steam_429" ||
@@ -76,12 +86,11 @@ async function requestInventory(steamId: string, refresh: boolean): Promise<Inve
       return result("steam_busy")
     }
     if (data.error === "rate_limited") return result("rate_limited")
-    if (data.error) return result("error")
-
-    memory.set(steamId, { at: Date.now(), items, total })
-    return result(null, items, total, Boolean(data.stale))
+    return result("error")
   } catch (e) {
     const aborted = e instanceof Error && e.name === "AbortError"
+    const hit = memory.get(steamId)
+    if (hit && hit.items.length > 0) return result(null, hit.items, hit.total, true)
     return result(aborted ? "timeout" : "error")
   } finally {
     clearTimeout(timer)

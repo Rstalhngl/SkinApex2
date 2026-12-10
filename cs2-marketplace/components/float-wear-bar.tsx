@@ -138,8 +138,8 @@ export function FloatRangeFilter({
               className={cn(
                 "whitespace-nowrap rounded-full border px-0 py-1 text-center text-[13px] font-bold transition-colors",
                 active
-                  ? "border-[#C6F432] bg-[#C6F432]/15 text-[#C6F432]"
-                  : "border-border bg-input text-[#B4BAD0] hover:border-[#C6F432]/50",
+                  ? "border-brand bg-brand/15 text-brand"
+                  : "border-border bg-input text-[#B4BAD0] hover:border-brand/50",
               )}
             >
               {band.key}

@@ -80,7 +80,7 @@ function typeChipClass(selected: boolean): string {
   return cn(
     "shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
     selected
-      ? "border-[#3ddc84]/70 bg-[#3ddc84]/10 text-[#3ddc84]"
+      ? "border-brand/70 bg-brand/10 text-brand"
       : "border-white/10 bg-[#161b24] text-white/75 hover:border-white/30 hover:bg-[#1c2330] hover:text-white",
   )
 }
@@ -137,7 +137,7 @@ export function CategoryNav({
               className={cn(
                 "flex min-h-11 shrink-0 items-center gap-1 rounded-[12px] px-3 text-sm font-medium transition-colors",
                 active
-                  ? "text-[#C6F432]"
+                  ? "text-brand"
                   : "text-[#9AA1B5] hover:text-[#EEF0F7]",
               )}
             >
@@ -362,15 +362,14 @@ function WeaponPanel({
                   )}
                   <span className="line-clamp-2 text-sm font-semibold leading-5 text-white">{name}</span>
                   {listedFrom != null ? (
-                    <span className="mt-0.5 block truncate text-[13px] font-semibold text-[#C6F432]">
+                    <span className="mt-0.5 block truncate text-[13px] font-semibold text-brand">
                       {t("nav.fromPrice", { price: formatCompactPrice(listedFrom) })}
                     </span>
-                  ) : (
+                  ) : price != null ? (
                     <span className="mt-0.5 block truncate text-[13px] font-semibold text-[#B4BAD0]">
-                      {t("card.marketPrice")}
-                      {price != null ? ` ${formatCompactPrice(price)}` : ""}
+                      {t("nav.refPrice", { price: formatCompactPrice(price) })}
                     </span>
-                  )}
+                  ) : null}
                 </span>
               </button>
             )
