@@ -164,3 +164,26 @@ test("charm prices use the souvenir market name and kuruş commission", async ()
   assert.equal(money.PLATFORM_COMMISSION, 0.04)
   assert.equal(money.netAfterCommission(100, money.PLATFORM_COMMISSION), 96)
 })
+
+test("inspect links only fill Steam's own preview template", async () => {
+  const mod = await import(pathToFileURL(join(root, "lib/inspect-link.ts")).href)
+  const owner = "76561198000000000"
+  const asset = "123456789"
+  const template = "steam://rungame/730/76561202255233023/+csgo_econ_action_preview%20S%owner_steamid%A%assetid%D999"
+  const link = mod.resolveInspectLink(
+    { actions: [{ name: "Inspect in Game...", link: template }] },
+    owner,
+    asset,
+  )
+  assert.equal(link, template.replace("%owner_steamid%", owner).replace("%assetid%", asset))
+  assert.equal(
+    mod.resolveInspectLink(
+      { market_actions: [{ name: "Inspect in Game...", link: template.replace("%owner_steamid%", "%listingid%") }] },
+      owner,
+      asset,
+    ),
+    undefined,
+  )
+  assert.equal(mod.resolveInspectLink({ actions: [] }, owner, asset), undefined)
+  assert.equal(mod.resolveInspectLink({ actions: [{ name: "Inspect in Game...", link: "https://example.com" }] }, owner, asset), undefined)
+})

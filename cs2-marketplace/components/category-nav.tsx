@@ -128,6 +128,27 @@ export function CategoryNav({
   const { t } = useI18n()
   const [openKey, setOpenKey] = useState<CategoryKey | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ left: false, right: false })
+
+  useEffect(() => {
+    const el = rowRef.current
+    if (!el) return
+    const update = () => {
+      setEdges({
+        left: el.scrollLeft > 8,
+        right: el.scrollLeft + el.clientWidth < el.scrollWidth - 8,
+      })
+    }
+    update()
+    el.addEventListener("scroll", update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => {
+      el.removeEventListener("scroll", update)
+      observer.disconnect()
+    }
+  }, [])
 
   useEffect(() => {
     if (!openKey) return
@@ -150,9 +171,16 @@ export function CategoryNav({
       <nav
         aria-label={t("nav.categories")}
         data-category-nav
-        className="border-b border-[#232839] bg-[#0B0D14]"
+        className="relative overflow-hidden border-b border-[#232839] bg-[#0B0D14]"
       >
-        <div className="mx-auto flex w-full max-w-[1296px] items-center gap-1 overflow-x-auto px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="relative mx-auto w-full max-w-[1296px]">
+        {edges.left && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#0B0D14] to-transparent" />
+        )}
+        {edges.right && (
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-[#0B0D14] to-transparent" />
+        )}
+        <div ref={rowRef} className="flex w-full min-w-0 items-center gap-1 overflow-x-auto px-3 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {NAV_CATEGORIES.map((key) => {
           const active = category === key || openKey === key
           const label = t(`category.${key}`)
@@ -174,6 +202,7 @@ export function CategoryNav({
             </button>
           )
         })}
+        </div>
         </div>
       </nav>
       {openKey && (

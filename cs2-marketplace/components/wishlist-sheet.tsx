@@ -24,7 +24,13 @@ import { cn } from "@/lib/utils"
 import { LoginGate } from "@/components/login-gate"
 import { useI18n } from "@/lib/i18n"
 
-export function WishlistSheet() {
+export function WishlistSheet({
+  open,
+  onOpenChange,
+}: {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+} = {}) {
   const { wishlist, toggleWishlist, addToCart, isLoggedIn } = useMarket()
   const { t } = useI18n()
   const [listings, setListings] = useState<Listing[]>(() => getActiveListings())
@@ -39,11 +45,11 @@ export function WishlistSheet() {
 
   return (
     <>
-    <Sheet>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger asChild>
         <button
           className={cn(
-            "group relative flex h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] transition-colors",
+            "group relative hidden h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] transition-colors md:flex",
             wishlist.length > 0 && "border-favorite/40",
           )}
           aria-label={t("header.openWishlist")}

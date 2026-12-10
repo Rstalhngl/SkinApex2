@@ -22,6 +22,8 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "item.seller": "Seller",
     "item.delivery": "Delivery",
     "item.deliveryWindow": "Delivered within the seller window",
+    "header.more": "More",
+    "header.closeSearch": "Close search",
     "nav.categories": "Item categories",
     "nav.allInCategory": "All {category}",
     "nav.openWeapons": "Show {category}",

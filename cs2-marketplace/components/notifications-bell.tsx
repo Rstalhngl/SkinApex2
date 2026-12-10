@@ -19,10 +19,21 @@ function timeAgo(ts: number, t: (k: string, v?: Record<string, string|number>) =
   return t("notif.hoursAgo", { n: Math.floor(diff / 3_600_000) })
 }
 
-export function NotificationsBell() {
+export function NotificationsBell({
+  open: controlledOpen,
+  onOpenChange,
+}: {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+} = {}) {
   const { isLoggedIn, steamProfile } = useMarket()
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen ?? internalOpen
+  const setOpen = (next: boolean) => {
+    onOpenChange?.(next)
+    if (controlledOpen === undefined) setInternalOpen(next)
+  }
   const [notifications, setNotifications] = useState(() => getUserNotifications())
   const [unread, setUnread] = useState(() => getUserUnreadCount())
   const ref = useRef<HTMLDivElement>(null)
@@ -70,7 +81,7 @@ export function NotificationsBell() {
         type="button"
         onClick={handleOpen}
         aria-label={t("notif.title")}
-        className="relative flex h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] text-[#EEF0F7]"
+        className="relative hidden h-11 w-11 items-center justify-center rounded-[12px] border border-[#232839] bg-[#12151F] text-[#EEF0F7] md:flex"
       >
         <Bell className="h-[18px] w-[18px]" />
         {unread > 0 && (
@@ -81,7 +92,7 @@ export function NotificationsBell() {
       </button>
 
       {open && (
-        <div className={cn(headerPanelClass, "absolute right-0 top-12 z-50 w-80 p-0")}>
+        <div className={cn(headerPanelClass, "fixed inset-x-3 top-16 z-[70] w-auto p-0 md:absolute md:inset-x-auto md:right-0 md:top-12 md:w-80")}>
           <div className="flex items-center justify-between border-b border-[#232839] px-4 py-3">
             <span className="text-sm font-bold text-[#EEF0F7]">{t("notif.title")}</span>
             {notifications.length > 0 && (

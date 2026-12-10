@@ -3,6 +3,7 @@ import {
   itemHasFloat, parseAssetWear, resolveItemPhase,
 } from "@/lib/item-wear"
 import { resolveItemType } from "@/lib/skins"
+import { resolveInspectLink } from "@/lib/inspect-link"
 import { NextRequest, NextResponse } from "next/server"
 import {
   fetchSteamInventoryPage,
@@ -13,7 +14,7 @@ import {
   saveInventorySnapshot,
   type InventorySnapshot,
 } from "@/lib/inventory-snapshot-store"
-import { cacheUserAssetIds } from "@/lib/steam-inventory"
+import { cacheUserAssetIds, rememberInspectLinks } from "@/lib/steam-inventory"
 import { cancelActiveListingsForSeller } from "@/lib/listings-store"
 import { publishListingsChanged } from "@/lib/ws-publish"
 import { isSession, requireSession } from "@/lib/api-auth"
@@ -103,8 +104,13 @@ async function loadInventoryFromSteam(steamId: string): Promise<{ items: Invento
     }
   }
 
-  const items = parseInventory(allAssets, allDescriptions)
+  const items = parseInventory(allAssets, allDescriptions, steamId)
   cacheUserAssetIds(steamId, items.map((item) => item.assetId))
+  const inspectLinks = new Map<string, string>()
+  for (const item of items) {
+    if (item.inspectLink) inspectLinks.set(item.assetId, item.inspectLink)
+  }
+  rememberInspectLinks(steamId, inspectLinks)
   const at = Date.now()
   invResponseCache.set(steamId, { items, total, at })
   lastSteamFetchAt.set(steamId, at)
@@ -133,6 +139,8 @@ interface SteamDescription {
   icon_url: string
   type: string
   tags: { category: string; internal_name: string; localized_tag_name: string }[]
+  actions?: { name?: string; link?: string }[] | null
+  market_actions?: { name?: string; link?: string }[] | null
 }
 
 
@@ -162,7 +170,7 @@ const RARITY_ORDER = [
   "Distinguished", "Industrial Grade", "High Grade", "Consumer Grade", "Base Grade",
 ]
 
-function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[]): InventoryItem[] {
+function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[], steamId: string): InventoryItem[] {
   const descMap = new Map<string, SteamDescription>()
   for (const d of descriptions) {
     descMap.set(`${d.classid}_${d.instanceid}`, d)
@@ -206,6 +214,7 @@ function parseInventory(assets: SteamAsset[], descriptions: SteamDescription[]):
       float: hasFloat ? wear.float : undefined,
       patternSeed: hasFloat ? wear.patternSeed : undefined,
       phase: hasFloat ? phase : undefined,
+      inspectLink: resolveInspectLink(desc, steamId, asset.assetid),
     })
   }
 

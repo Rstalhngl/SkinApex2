@@ -20,4 +20,6 @@ export interface InventoryItem {
   patternSeed?: number
   phase?: string
   hasFloat?: boolean
+  /** steam://rungame/730/... preview link, when Steam sent one. */
+  inspectLink?: string
 }

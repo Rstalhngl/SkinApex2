@@ -10,7 +10,7 @@ import {
   writeListingsStore,
 } from "@/lib/listings-store"
 import { requireCompleteProfile } from "@/lib/profile-gate"
-import { verifyAssetOwnership } from "@/lib/steam-inventory"
+import { getCachedInspectLink, verifyAssetOwnership } from "@/lib/steam-inventory"
 import { isListingBanned } from "@/lib/moderation-store"
 import { publishListingCreated, publishListingsChanged } from "@/lib/ws-publish"
 import { isTradeBotEnabled, getSteamBotTradeUrl } from "@/lib/trade-bot-config"
@@ -106,6 +106,7 @@ export async function POST(req: Request) {
       float: hasFloat && item.float != null ? item.float : undefined,
       patternSeed: hasFloat && item.patternSeed != null ? item.patternSeed : undefined,
       phase: hasFloat ? item.phase : undefined,
+      inspectLink: getCachedInspectLink(session.steamId, item.assetId),
       priceTry,
       commissionRate: COMMISSION,
       netToSeller: net,
