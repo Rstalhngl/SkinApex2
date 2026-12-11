@@ -30,7 +30,7 @@ export function SeasonalHat() {
       style={{
         left: "50%",
         top: "0.55em",
-        width: "0.97em",
+        width: "1em",
         height: "auto",
         transform: "translate(-60%, -60.5%)",
       }}
