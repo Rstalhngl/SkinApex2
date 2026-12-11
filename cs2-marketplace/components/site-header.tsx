@@ -187,7 +187,7 @@ export function SiteHeader({
               <path d="M12 12.5 16.5 19H7.5L12 12.5Z" fill="#0b1220" fillOpacity="0.4" />
             </svg>
           </span>
-          <span aria-label="SkinApex" className="relative hidden font-display text-xl font-bold tracking-tight text-[#EEF0F7] sm:inline">Skin<span className="relative inline-block">A<SeasonalHat /></span>pex</span>
+          <span aria-label="SkinApex" className="relative hidden font-display text-xl font-bold tracking-tight text-[#EEF0F7] sm:inline"><span className="relative inline-block">S<SeasonalHat /></span>kinApex</span>
         </button>
         <Link href="/market" aria-current={marketOn ? "page" : undefined} className={navTabClass(marketOn)}>
           {t("header.market")}
