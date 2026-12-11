@@ -1,11 +1,14 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { showSeasonalHat } from "@/lib/seasonal-hat"
 
 /** Red hat with a white trim and pom, tilted onto the capital A. */
 export function SeasonalHat() {
   const [show, setShow] = useState(false)
+  const uid = useId().replace(/:/g, "")
+  const redId = `skinapexSantaRed${uid}`
+  const furId = `skinapexSantaFur${uid}`
   useEffect(() => {
     setShow(showSeasonalHat())
   }, [])
@@ -14,21 +17,35 @@ export function SeasonalHat() {
     <svg
       aria-hidden="true"
       data-seasonal-hat
-      viewBox="0 0 64 56"
-      className="pointer-events-none absolute -left-[0.05em] bottom-[0.68em] h-[0.95em] w-[1em]"
-      style={{ transform: "rotate(15deg)", transformOrigin: "30% 100%" }}
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 76 56"
+      className="pointer-events-none absolute"
+      style={{
+        width: "1.8em",
+        height: "calc(1.8em * 56 / 76)",
+        left: "calc(50% - 1.8em * 30 / 76)",
+        top: "calc(0.24em - 1.8em * 48 / 76)",
+        transform: "rotate(9deg)",
+        transformOrigin: "39.47% 74.11%",
+      }}
     >
-      <path d="M14 44c5-13 13-24 28-28 5 7 3 14-3 18-7 5-14 8-19 12-2 1-5 0-6-2z" fill="#B71C1C" />
-      <path d="M12 46c6-16 16-30 34-32 2 7-1 13-8 17-9 5-16 8-21 14-2 2-4 2-5 1z" fill="#D32F2F" />
-      <path d="M44 15c9 0 16 6 16 12 0 4-3 7-7 7-3 0-5-2-5-5 0-3-1-8-4-14z" fill="#D32F2F" />
-      <path d="M48 18c5 2 8 6 7 10" fill="none" stroke="#B71C1C" strokeWidth="2.5" strokeLinecap="round" />
-      <ellipse cx="24" cy="47" rx="16" ry="6.5" fill="#FFFFFF" />
-      <circle cx="10" cy="47" r="5.6" fill="#FFFFFF" />
-      <circle cx="20" cy="44.5" r="6" fill="#F4F4F4" />
-      <circle cx="30" cy="47" r="5.6" fill="#FFFFFF" />
-      <circle cx="38" cy="49" r="4.6" fill="#FFFFFF" />
-      <circle cx="58" cy="26" r="7" fill="#FFFFFF" />
-      <circle cx="56" cy="24.5" r="2.4" fill="#E6E6E6" />
+      <defs>
+        <linearGradient id={redId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#F24B40" />
+          <stop offset="1" stopColor="#C2231F" />
+        </linearGradient>
+        <linearGradient id={furId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#FFFFFF" />
+          <stop offset="1" stopColor="#DDE3EC" />
+        </linearGradient>
+      </defs>
+      <path d="M10 40 C9 22 20 7 36 7 C52 7 62 19 67 36 C68 40 68 43 67 45 L52 41 Z" fill={`url(#${redId})`} />
+      <path d="M42 7.5 C56 10 64 22 67 36 C68 40 68 43 67 45 L52 41 L47 41 C51 28 50 16 42 7.5 Z" fill="#8E1511" opacity="0.32" />
+      <path d="M14 37 C14 24 20 13 31 9.5 C23 16 19 26 19 37 Z" fill="#FFFFFF" opacity="0.2" />
+      <rect x="4" y="35" width="52" height="13" rx="6.5" fill={`url(#${furId})`} />
+      <path d="M10 46.5 H50" stroke="#C9D1DD" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+      <circle cx="67" cy="46" r="7" fill={`url(#${furId})`} />
+      <circle cx="64.5" cy="43.5" r="2.2" fill="#FFFFFF" opacity="0.85" />
     </svg>
   )
 }
