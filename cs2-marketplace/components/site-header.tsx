@@ -35,6 +35,7 @@ import { apiFetch } from "@/lib/api-client"
 import { startSteamLogin } from "@/lib/steam-login"
 import { headerPanelClass, headerRowActiveClass, headerRowClass } from "@/components/header-panel"
 import { HeaderSearchField } from "@/components/header-search"
+import { SeasonalHat } from "@/components/santa-hat"
 import { cn } from "@/lib/utils"
 
 function navTabClass(active: boolean) {
@@ -186,7 +187,7 @@ export function SiteHeader({
               <path d="M12 12.5 16.5 19H7.5L12 12.5Z" fill="#0b1220" fillOpacity="0.4" />
             </svg>
           </span>
-          <span className="hidden font-display text-xl font-bold tracking-tight text-[#EEF0F7] sm:inline">SkinApex</span>
+          <span className="relative hidden font-display text-xl font-bold tracking-tight text-[#EEF0F7] sm:inline">Skin<span className="relative inline-block">A<SeasonalHat /></span>pex</span>
         </button>
         <Link href="/market" aria-current={marketOn ? "page" : undefined} className={navTabClass(marketOn)}>
           {t("header.market")}
