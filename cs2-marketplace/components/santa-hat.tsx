@@ -1,56 +1,39 @@
 "use client"
 
-import { useEffect, useId, useState } from "react"
+import { useEffect, useState } from "react"
 import { showSeasonalHat } from "@/lib/seasonal-hat"
 
-/** Red hat with a white trim and pom, tilted onto the S. */
+/**
+ * Seasonal Santa hat worn on the "S" of the wordmark. The artwork is a transparent PNG
+ * (public/santa-hat.png, 168x146). Its fur band's bottom-center point sits at 60% / 60.5%
+ * of the image, and that point is pinned just inside the top of the S so the fur covers the
+ * S's top curve while the red tail and pom hang down to the lower left.
+ * Sized in em so it scales with the wordmark.
+ */
 export function SeasonalHat() {
   const [show, setShow] = useState(false)
-  const uid = useId().replace(/:/g, "")
-  const redId = `skinapexSantaRed${uid}`
-  const furId = `skinapexSantaFur${uid}`
   useEffect(() => {
     setShow(showSeasonalHat())
   }, [])
   if (!show) return null
   return (
-    <span
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/santa-hat.png"
+      alt=""
       aria-hidden="true"
+      draggable={false}
       data-seasonal-hat
-      className="pointer-events-none absolute"
+      width={168}
+      height={146}
+      className="pointer-events-none absolute select-none"
       style={{
         left: "50%",
-        bottom: "0.70em",
-        width: "calc(1.4em * 60 / 76)",
-        height: "calc(1.4em * 56 / 76)",
-        transform: "translateX(calc(-50% + 0.05em)) rotate(-28deg) scaleX(-1)",
-        transformOrigin: "50% 74.11%",
+        top: "0.52em",
+        width: "1.25em",
+        height: "auto",
+        transform: "translate(-60%, -60.5%)",
       }}
-    >
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 76 56"
-      className="pointer-events-none absolute left-0 top-0 block"
-      style={{ width: "1.4em", height: "calc(1.4em * 56 / 76)" }}
-    >
-      <defs>
-        <linearGradient id={redId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#F24B40" />
-          <stop offset="1" stopColor="#C2231F" />
-        </linearGradient>
-        <linearGradient id={furId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#DDE3EC" />
-        </linearGradient>
-      </defs>
-      <path d="M10 40 C9 22 20 7 36 7 C50 8 56 16 60 30 C62 38 61 46 58 50 L50 42 Z" fill={`url(#${redId})`} />
-      <path d="M42 7.5 C54 10 58 20 60 32 C61 40 60 48 57 51 L50 42 L46 40 C50 26 48 16 42 7.5 Z" fill="#8E1511" opacity="0.32" />
-      <path d="M14 37 C14 24 20 13 31 9.5 C23 16 19 26 19 37 Z" fill="#FFFFFF" opacity="0.2" />
-      <rect x="4" y="35" width="52" height="13" rx="6.5" fill={`url(#${furId})`} />
-      <path d="M10 46.5 H50" stroke="#C9D1DD" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
-      <circle cx="58" cy="49" r="5.5" fill={`url(#${furId})`} />
-      <circle cx="55.8" cy="47" r="2" fill="#FFFFFF" opacity="0.85" />
-    </svg>
-    </span>
+    />
   )
 }
