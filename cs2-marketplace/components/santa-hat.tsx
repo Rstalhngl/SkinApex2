@@ -20,10 +20,10 @@ export function SeasonalHat() {
       className="pointer-events-none absolute"
       style={{
         left: "50%",
-        bottom: "0.77em",
+        bottom: "0.70em",
         width: "calc(1.4em * 60 / 76)",
         height: "calc(1.4em * 56 / 76)",
-        transform: "translateX(calc(-50% + 0.1em)) rotate(-42deg) scaleX(-1)",
+        transform: "translateX(calc(-50% + 0.05em)) rotate(-28deg) scaleX(-1)",
         transformOrigin: "50% 74.11%",
       }}
     >
@@ -43,13 +43,13 @@ export function SeasonalHat() {
           <stop offset="1" stopColor="#DDE3EC" />
         </linearGradient>
       </defs>
-      <path d="M10 40 C9 22 20 7 36 7 C52 7 54 19 58 36 C59 39 59 42 58 44 L52 41 Z" fill={`url(#${redId})`} />
-      <path d="M42 7.5 C56 10 56 22 58 36 C59 39 59 42 58 44 L52 41 L47 41 C51 28 50 16 42 7.5 Z" fill="#8E1511" opacity="0.32" />
+      <path d="M10 40 C9 22 20 7 36 7 C50 8 56 16 60 30 C62 38 61 46 58 50 L50 42 Z" fill={`url(#${redId})`} />
+      <path d="M42 7.5 C54 10 58 20 60 32 C61 40 60 48 57 51 L50 42 L46 40 C50 26 48 16 42 7.5 Z" fill="#8E1511" opacity="0.32" />
       <path d="M14 37 C14 24 20 13 31 9.5 C23 16 19 26 19 37 Z" fill="#FFFFFF" opacity="0.2" />
       <rect x="4" y="35" width="52" height="13" rx="6.5" fill={`url(#${furId})`} />
       <path d="M10 46.5 H50" stroke="#C9D1DD" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
-      <circle cx="58" cy="38.5" r="6" fill={`url(#${furId})`} />
-      <circle cx="55.5" cy="36" r="2.2" fill="#FFFFFF" opacity="0.85" />
+      <circle cx="58" cy="49" r="5.5" fill={`url(#${furId})`} />
+      <circle cx="55.8" cy="47" r="2" fill="#FFFFFF" opacity="0.85" />
     </svg>
     </span>
   )
