@@ -279,9 +279,9 @@ export function HomeScreen({
               }}
               className={cn(CARD, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand")}
             >
+              <span className="pointer-events-none absolute left-2 top-2 z-20 flex h-8 items-center text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{skin.exterior}</span>
+              {skin.listingId && <WishlistButton skin={skin} overlay className="right-2 top-2" />}
               <div className="relative h-[132px]">
-                <span className="pointer-events-none absolute left-[10px] top-[10px] z-20 text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{skin.exterior}</span>
-                {skin.listingId && <WishlistButton skin={skin} overlay />}
                 <div className="flex h-full items-center justify-center px-3 pb-1 pt-12">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={skin.img} alt="" className="pointer-events-none max-h-full max-w-full object-contain" />

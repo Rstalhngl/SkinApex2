@@ -35,7 +35,7 @@ export function formatTryAmount(tryValue: number, currency = code): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: unit,
-    minimumFractionDigits: 0,
+    minimumFractionDigits: unit === "USD" ? digits : 0,
     maximumFractionDigits: digits,
   }).format(digits === 0 ? Math.round(shown) : shown)
 }
@@ -43,6 +43,14 @@ export function formatTryAmount(tryValue: number, currency = code): string {
 /** Whole-unit price for tight cards. TRY uses the lira sign, for example ₺21.042. */
 export function formatCompactPrice(tryValue: number, currency = code): string {
   const { shown, unit } = displayAmount(tryValue, currency)
+  if (unit === "USD") {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(shown)
+  }
   return new Intl.NumberFormat(unit === "TRY" ? "tr-TR" : "en-US", {
     style: "currency",
     currency: unit,

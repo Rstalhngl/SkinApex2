@@ -155,7 +155,14 @@ test("weapon skins sort from most expensive to cheapest", async () => {
   const fx = await import(pathToFileURL(join(root, "lib/display-fx.ts")).href)
   assert.equal(fx.formatCompactPrice(21042.39, "TRY"), "₺21.042")
   fx.setDisplayFx("USD", { TRY: 1, USD: 1 / 46 })
-  assert.equal(fx.formatCompactPrice(21042.39, "USD"), "$457")
+  assert.equal(fx.formatCompactPrice(21042.39, "USD"), "$457.44")
+  const skins = await import(pathToFileURL(join(root, "lib/skins.ts")).href)
+  assert.equal(skins.formatUSD(3.3), "$3.30")
+  assert.equal(skins.formatUSD(1288.6), "$1,288.60")
+  fx.setDisplayFx("USD", { TRY: 1, USD: 1 })
+  assert.equal(fx.formatTryAmount(3.3, "USD"), "$3.30")
+  assert.equal(fx.formatTryAmount(1288.6, "USD"), "$1,288.60")
+  fx.setDisplayFx("TRY", { TRY: 1 })
 })
 
 test("charm prices use the souvenir market name and kuruş commission", async () => {

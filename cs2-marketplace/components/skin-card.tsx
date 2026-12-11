@@ -44,10 +44,12 @@ export function SkinCard({
         onInspect(skin)
       }}
     >
+      <span className="pointer-events-none absolute left-2 top-2 z-20 flex h-8 items-center text-[11px] font-semibold text-muted-foreground">{skin.exterior}</span>
+      {skin.listingId && <WishlistButton skin={skin} overlay className="right-2 top-2" />}
       {skin.discount !== 0 && (
         <span
           className={cn(
-            "absolute left-2 top-2 z-10 rounded px-1.5 py-0.5 text-[10px] font-bold",
+            "absolute left-2 top-11 z-10 rounded px-1.5 py-0.5 text-[10px] font-bold",
             skin.discount < 0
               ? "bg-destructive/15 text-destructive"
               : "bg-success/15 text-success",
@@ -71,8 +73,6 @@ export function SkinCard({
       )}
 
       <div className={cn("relative my-2.5 h-[148px]", skin.discount !== 0 && !isOwned && "mt-5")}>
-        <span className="pointer-events-none absolute left-[10px] top-[10px] z-20 text-[11px] font-semibold text-muted-foreground">{skin.exterior}</span>
-        {skin.listingId && <WishlistButton skin={skin} overlay />}
         <div className="flex h-full items-center justify-center px-3 pb-2 pt-12">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

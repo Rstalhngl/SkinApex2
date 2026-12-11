@@ -186,7 +186,7 @@ export function ItemPage({ listingId }: { listingId: string }) {
                   backgroundSize: "18px 18px",
                 }}
               >
-                <WishlistButton skin={skin} overlay revealOnHover={false} />
+                <WishlistButton skin={skin} overlay revealOnHover={false} className="right-2 top-2" />
                 <div className="z-10 flex flex-wrap items-start justify-between gap-3 p-4 pr-16">
                 {skin.hasFloat !== false && (
                   <div className="w-40 max-w-full">
