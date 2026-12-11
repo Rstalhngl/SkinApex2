@@ -1,10 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useTheme } from "next-themes"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Banknote, Bell, ChevronDown, ExternalLink, Gavel, Globe, Heart, LogOut, Moon, MoreHorizontal, Plus, Search, Settings, ShoppingBag, Sun, Tag, User, Wallet, X } from "lucide-react"
+import { Banknote, Bell, ChevronDown, ExternalLink, Gavel, Globe, Heart, LogOut, MoreHorizontal, Plus, Search, Settings, ShoppingBag, Tag, User, Wallet, X } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,11 +64,9 @@ export function SiteHeader({
   const router = useRouter()
   const marketOn = pathname === "/market"
   const sellOn = pathname === "/sell"
-  const { resolvedTheme, setTheme } = useTheme()
   const [depositOpen, setDepositOpen] = useState(false)
   const [tradeUrlOpen, setTradeUrlOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
-  const [mounted, setMounted] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [headerQuery, setHeaderQuery] = useState(search ?? "")
   const [searchOpen, setSearchOpen] = useState(false)
@@ -81,7 +78,6 @@ export function SiteHeader({
   }, [search])
   const currentLang = LANGS.find((l) => l.code === lang) ?? LANGS[0]
 
-  useEffect(() => setMounted(true), [])
 
   useEffect(() => {
     if (!searchOpen) return
@@ -102,7 +98,6 @@ export function SiteHeader({
       .then((data: { isAdmin?: boolean }) => setIsAdmin(Boolean(data.isAdmin)))
       .catch(() => setIsAdmin(false))
   }, [isLoggedIn])
-  const isDark = !mounted || resolvedTheme === "dark"
 
   const displayName = steamProfile
     ? usableSteamName(steamProfile.steamName, steamProfile.steamId) ?? t("profile.unnamed")
@@ -400,17 +395,6 @@ export function SiteHeader({
               >
                 <Banknote className="h-4 w-4" />
                 {t("header.withdraw")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-[#232839]" />
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.preventDefault()
-                  setTheme(isDark ? "light" : "dark")
-                }}
-                    className={headerRowClass}
-              >
-                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                {isDark ? t("header.theme.light") : t("header.theme.dark")}
               </DropdownMenuItem>
               {isLoggedIn && (
                 <>

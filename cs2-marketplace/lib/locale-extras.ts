@@ -132,7 +132,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.language":
       "Change language via the **globe (🌐) icon** at the top right.",
     "chat.ans.theme":
-      "Open the **profile menu** and switch **Dark Mode / Light Mode**.",
+      "SkinApex uses a dark theme.",
     "chat.ans.cart": "View your **cart** from the cart icon. Use **Secure Checkout** to pay.",
     "chat.ans.buy":
       "To buy: **Add to Cart** → open cart → **Secure Checkout**. Seller delivers via Steam within **2 hours**.",
@@ -270,7 +270,7 @@ export const LOCALE_EXTRAS: Record<Lang, Dict> = {
     "chat.ans.wishlist":
       "Favoriler için sağ üstteki **kalp simgesi**ne tıklayın.",
     "chat.ans.language": "Dil için sağ üstteki **küre (🌐) simgesi**ni kullanın.",
-    "chat.ans.theme": "**Profil menüsü**nden **Koyu / Açık mod** seçin.",
+    "chat.ans.theme": "SkinApex koyu temayla çalışır.",
     "chat.ans.cart": "**Sepet** simgesinden sepete gidin, **Güvenli Ödeme** ile tamamlayın.",
     "chat.ans.buy":
       "Satın alma: **Sepete Ekle** → sepet → **Güvenli Ödeme**. Satıcı **2 saat** içinde Steam'den teslim etmeli.",
