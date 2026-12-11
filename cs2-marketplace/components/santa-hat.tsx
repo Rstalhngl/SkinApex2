@@ -29,8 +29,8 @@ export function SeasonalHat() {
       className="pointer-events-none absolute select-none"
       style={{
         left: "50%",
-        top: "0.52em",
-        width: "1.25em",
+        top: "0.55em",
+        width: "1.02em",
         height: "auto",
         transform: "translate(-60%, -60.5%)",
       }}
