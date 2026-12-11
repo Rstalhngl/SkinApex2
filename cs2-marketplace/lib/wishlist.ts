@@ -6,6 +6,18 @@ export type WishlistTarget = {
   price: number
 }
 
+/** Drop blanks and repeated ids. A second add of the same listing changes nothing. */
+export function normalizeWishlistIds(ids: string[]): string[] {
+  const seen = new Set<string>()
+  const next: string[] = []
+  for (const id of ids) {
+    if (typeof id !== "string" || !id || seen.has(id)) continue
+    seen.add(id)
+    next.push(id)
+  }
+  return next
+}
+
 /** Adding an id that is already saved leaves the list unchanged. */
 export function addWishlistId(ids: string[], listingId: string): string[] {
   if (!listingId || ids.includes(listingId)) return ids

@@ -57,36 +57,32 @@ export function SkinCard({
         </span>
       )}
 
-      <div className={cn(
-        "flex items-center justify-between text-[11px] text-muted-foreground",
-        skin.discount !== 0 && "mt-5",
-      )}>
-        <span className="font-semibold">{skin.exterior}</span>
-        <div className="flex items-center gap-1.5">
-          {isOwned && (
-            <span className={cn(
-              "rounded px-1.5 py-0.5 font-bold text-[10px]",
-              isListed
-                ? "bg-success/15 text-success"
-                : "bg-primary/15 text-primary",
-            )}>
-              {isListed ? t("sell.listedBadge") : t("sell.ownedBadge")}
-            </span>
-          )}
+      {isOwned && (
+        <div className={cn("flex justify-end text-[11px]", skin.discount !== 0 && "mt-5")}>
+          <span className={cn(
+            "rounded px-1.5 py-0.5 font-bold text-[10px]",
+            isListed
+              ? "bg-success/15 text-success"
+              : "bg-primary/15 text-primary",
+          )}>
+            {isListed ? t("sell.listedBadge") : t("sell.ownedBadge")}
+          </span>
         </div>
-      </div>
+      )}
 
-      {/* Weapon image with wear overlay */}
-      <div className="relative my-2.5 flex h-[120px] items-center justify-center">
+      <div className={cn("relative my-2.5 h-[148px]", skin.discount !== 0 && !isOwned && "mt-5")}>
+        <span className="pointer-events-none absolute left-[10px] top-[10px] z-20 text-[11px] font-semibold text-muted-foreground">{skin.exterior}</span>
         {skin.listingId && <WishlistButton skin={skin} overlay />}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={skin.img || "/placeholder.svg"}
-          alt={`${skin.type} | ${skin.title}`}
-          className="max-h-full max-w-[85%] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
-          referrerPolicy="no-referrer"
-          loading="lazy"
-        />
+        <div className="flex h-full items-center justify-center px-3 pb-2 pt-12">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={skin.img || "/placeholder.svg"}
+            alt={`${skin.type} | ${skin.title}`}
+            className="pointer-events-none max-h-full max-w-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+            referrerPolicy="no-referrer"
+            loading="lazy"
+          />
+        </div>
       </div>
 
       {/* Float bar */}

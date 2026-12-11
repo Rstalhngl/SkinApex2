@@ -179,14 +179,15 @@ export function ItemPage({ listingId }: { listingId: string }) {
 
             <section className="grid overflow-hidden rounded-[28px] border border-[#232839] bg-[#12151F] lg:grid-cols-2">
               <div
-                className="relative flex min-h-[320px] flex-col lg:min-h-[480px]"
+                className="group relative flex min-h-[320px] flex-col lg:min-h-[480px]"
                 style={{
                   backgroundColor: "#0B0D14",
                   backgroundImage: "radial-gradient(rgba(238,240,247,0.16) 1px, transparent 1px)",
                   backgroundSize: "18px 18px",
                 }}
               >
-                <div className="z-10 flex flex-wrap items-start justify-between gap-3 p-4">
+                <WishlistButton skin={skin} overlay revealOnHover={false} />
+                <div className="z-10 flex flex-wrap items-start justify-between gap-3 p-4 pr-16">
                 {skin.hasFloat !== false && (
                   <div className="w-40 max-w-full">
                     <FloatWearMarker float={skin.float} showValue valueLabel={t("card.float")} />
@@ -212,7 +213,7 @@ export function ItemPage({ listingId }: { listingId: string }) {
                 </div>
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={skin.img} alt={`${skin.type} | ${skin.title}`} referrerPolicy="no-referrer" className="h-full max-h-[420px] w-full object-contain px-6 pb-8" />
+                <img src={skin.img} alt={`${skin.type} | ${skin.title}`} referrerPolicy="no-referrer" className="pointer-events-none h-full max-h-[420px] w-full object-contain px-8 pb-8 pt-2" />
               </div>
 
               <div className="flex flex-col px-6 py-8 md:px-10">
@@ -250,7 +251,6 @@ export function ItemPage({ listingId }: { listingId: string }) {
                       </button>
                     </>
                   )}
-                  <WishlistButton skin={skin} />
                 </div>
 
                 <dl className="mt-8 grid grid-cols-[8rem_1fr] gap-y-3 text-sm">

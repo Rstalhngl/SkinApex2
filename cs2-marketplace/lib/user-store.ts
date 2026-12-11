@@ -1,6 +1,7 @@
 import { promises as fs } from "fs"
 import path from "path"
 import { isDbEnabled, query } from "@/lib/db"
+import { normalizeWishlistIds } from "@/lib/wishlist"
 
 const DATA_DIR = path.join(process.cwd(), "data")
 const DATA_PATH = path.join(DATA_DIR, "users.json")
@@ -100,7 +101,9 @@ export async function updateUserData(
     ...current,
     ...patch,
     cartListingIds: patch.cartListingIds ?? current.cartListingIds,
-    wishlistListingIds: patch.wishlistListingIds ?? current.wishlistListingIds,
+    wishlistListingIds: patch.wishlistListingIds
+      ? normalizeWishlistIds(patch.wishlistListingIds)
+      : current.wishlistListingIds,
   }
 
   if (isDbEnabled()) {

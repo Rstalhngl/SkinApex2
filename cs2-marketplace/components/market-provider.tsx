@@ -105,6 +105,8 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   const cartServerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [wishlist, setWishlist] = useState<string[]>([])
   const wishlistRef = useRef<string[]>([])
+  const wishlistEpoch = useRef(0)
+  const wishlistFlight = useRef(0)
   useEffect(() => {
     wishlistRef.current = wishlist
   }, [wishlist])
@@ -151,13 +153,16 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const refreshProfileFields = useCallback(async () => {
+    const epoch = wishlistEpoch.current
     const userRes = await fetchUserData()
     if (!userRes?.data) return
     const d = userRes.data
     setProfileComplete(Boolean(userRes.profileComplete))
     setUserProfile({ firstName: d.firstName, lastName: d.lastName, email: d.email })
     if (d.tradeUrl) setTradeUrlState(d.tradeUrl)
-    setWishlist(d.wishlistListingIds ?? [])
+    if (epoch === wishlistEpoch.current && wishlistFlight.current === 0) {
+      setWishlist(d.wishlistListingIds ?? [])
+    }
   }, [])
 
   const refreshWallet = useCallback(async () => {
@@ -168,10 +173,13 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
   }, [isLoggedIn])
 
   const loadUserData = useCallback(async (steamId?: string) => {
+    const epoch = wishlistEpoch.current
     const [userRes, walletData] = await Promise.all([fetchUserData(), fetchWalletData()])
     if (userRes?.data) {
       const d = userRes.data
-      setWishlist(d.wishlistListingIds ?? [])
+      if (epoch === wishlistEpoch.current && wishlistFlight.current === 0) {
+        setWishlist(d.wishlistListingIds ?? [])
+      }
       if (d.tradeUrl) setTradeUrlState(d.tradeUrl)
       setProfileComplete(Boolean(userRes.profileComplete))
       setUserProfile({ firstName: d.firstName, lastName: d.lastName, email: d.email })
@@ -388,10 +396,22 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     if (isLoggedIn) await patchUserData({ tradeUrl: url })
   }, [isLoggedIn])
 
-  const persistWishlist = useCallback(async (ids: string[]) => {
+  const persistWishlist = useCallback(async (ids: string[], previous: string[]) => {
+    const epoch = ++wishlistEpoch.current
     wishlistRef.current = ids
     setWishlist(ids)
-    if (isLoggedIn) await patchUserData({ wishlistListingIds: ids })
+    if (!isLoggedIn) return true
+    wishlistFlight.current += 1
+    try {
+      const saved = await patchUserData({ wishlistListingIds: ids })
+      if (epoch !== wishlistEpoch.current) return true
+      if (saved) return true
+      wishlistRef.current = previous
+      setWishlist(previous)
+      return false
+    } finally {
+      wishlistFlight.current -= 1
+    }
   }, [isLoggedIn])
 
   const addToCart = useCallback((skin: Skin) => {
@@ -441,12 +461,8 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
       return
     }
     if (!skin.listingId) return
-    if (isOwnListing(skin, steamProfile?.steamId)) {
-      toast.error(t("toast.ownListing"))
-      return
-    }
-    const { ids, added } = toggleWishlistId(wishlistRef.current, skin.listingId)
-    void persistWishlist(ids)
+    const previous = wishlistRef.current
+    const { ids, added } = toggleWishlistId(previous, skin.listingId)
     const label = `${skin.type} | ${skin.title}`
     if (added) {
       toast.success(t("toast.addedToWishlist"), { description: label })
@@ -454,7 +470,11 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
     } else {
       toast.success(t("toast.removedFromWishlist"), { description: label })
     }
-  }, [persistWishlist, t, steamProfile?.steamId, isLoggedIn])
+    void persistWishlist(ids, previous).then((ok) => {
+      if (ok) return
+      toast.error(t("toast.wishlistFailed"))
+    })
+  }, [persistWishlist, t, isLoggedIn])
 
   const deposit = useCallback(async (amount: number) => {
     if (!isLoggedIn) return

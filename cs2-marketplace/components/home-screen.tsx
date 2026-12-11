@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { ChevronLeft, ChevronRight, Clock, KeyRound, Plus, Shield, Tag } from "lucide-react"
 import { useMarket } from "@/components/market-provider"
@@ -144,7 +144,7 @@ export function HomeScreen({
   return (
     <div className="mx-auto flex w-full max-w-[1520px] flex-col gap-6 px-6 py-6 text-[#EEF0F7]">
       <section
-        className="grid items-center overflow-hidden rounded-[28px] border border-[#232839] md:min-h-[572px] md:grid-cols-[1.05fr_0.95fr]"
+        className="grid overflow-hidden rounded-[28px] border border-[#232839] md:min-h-[572px] md:grid-cols-[1.05fr_0.95fr]"
         style={{ background: "linear-gradient(115deg, #1B1546 0%, #10132B 52%, #0B0D14 100%)" }}
         onMouseEnter={() => setHovering(true)}
         onMouseLeave={() => setHovering(false)}
@@ -279,11 +279,13 @@ export function HomeScreen({
               }}
               className={cn(CARD, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-brand")}
             >
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{skin.exterior}</p>
-              <div className="relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={skin.img} alt="" className="mx-auto my-2 h-24 w-full object-contain" />
+              <div className="relative h-[132px]">
+                <span className="pointer-events-none absolute left-[10px] top-[10px] z-20 text-[11px] font-semibold uppercase tracking-wide text-[#9AA1B5]">{skin.exterior}</span>
                 {skin.listingId && <WishlistButton skin={skin} overlay />}
+                <div className="flex h-full items-center justify-center px-3 pb-1 pt-12">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={skin.img} alt="" className="pointer-events-none max-h-full max-w-full object-contain" />
+                </div>
               </div>
               <p className="truncate text-xs text-[#9AA1B5]">{skin.type}</p>
               <p className="truncate font-display text-base font-bold text-[#EEF0F7]">{skin.title}</p>
@@ -486,12 +488,50 @@ function HeroArt({
     router.push(`/market?${params.toString()}`)
   }
 
+  const { t } = useI18n()
+  const colRef = useRef<HTMLDivElement>(null)
+  const capRef = useRef<HTMLDivElement>(null)
+  const [diameter, setDiameter] = useState(320)
+  const current = slides[slide]
+  const priceLabel = current
+    ? current.priceKind === "live"
+      ? t("nav.fromPrice", { price: formatPrice(current.price) })
+      : t("nav.refPrice", { price: formatPrice(current.price) })
+    : ""
+
+  useLayoutEffect(() => {
+    const col = colRef.current
+    if (!col) return
+    const measure = () => {
+      const style = getComputedStyle(col)
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
+      const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
+      const caption = capRef.current?.offsetHeight ?? 44
+      const wide = window.matchMedia("(min-width: 768px)").matches
+      const availW = Math.max(0, col.clientWidth - padX - 8)
+      const availH = wide
+        ? Math.max(0, col.clientHeight - padY - caption)
+        : Math.min(window.innerHeight * 0.5, availW)
+      const next = Math.round(Math.max(160, Math.min(460, availW, availH)))
+      setDiameter((value) => (value === next ? value : next))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(col)
+    if (capRef.current) observer.observe(capRef.current)
+    window.addEventListener("resize", measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [slides.length, slide])
+
   const canvas = (item: HeroFeature | undefined) => (
     item ? <HeroStage item={item} reduced={reduced} onOpen={openFeature} /> : <HeroLogoCard />
   )
 
   return (
-    <div className="relative min-w-0 self-center px-4 py-6 md:py-8">
+    <div className="relative min-w-0 md:h-full">
       <style>{`
         @keyframes hero-bar { from { width: 0; } to { width: 100%; } }
         .hero-bar { width: 0; animation-name: hero-bar; animation-timing-function: linear; animation-fill-mode: forwards; }
@@ -504,14 +544,26 @@ function HeroArt({
           .hero-bar, .hero-float { animation: none !important; }
         }
       `}</style>
-      <div data-hero-art className="relative mx-auto aspect-[560/420] w-full max-w-[480px]">
-        {from != null && (
-          <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={slideMotion("out", dir, phase, 80)}>
-            {canvas(slides[from])}
+      <div ref={colRef} className="flex min-h-[320px] w-full flex-col items-center px-4 py-4 md:absolute md:inset-0 md:min-h-0 md:px-6 md:py-6">
+        <div className="flex w-full min-w-0 flex-1 items-center justify-center">
+          <div data-hero-art className="relative shrink-0" style={{ width: diameter, height: diameter }}>
+            {from != null && (
+              <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={slideMotion("out", dir, phase, 80)}>
+                {canvas(slides[from])}
+              </div>
+            )}
+            <div className="absolute inset-0" style={from != null ? slideMotion("in", dir, phase, 80) : undefined}>
+              {canvas(slides[slide])}
+            </div>
           </div>
-        )}
-        <div className="absolute inset-0" style={from != null ? slideMotion("in", dir, phase, 80) : undefined}>
-          {canvas(slides[slide])}
+        </div>
+        <div ref={capRef} className="flex w-full max-w-[480px] flex-col items-center px-2 pt-2 text-center">
+          {current && (
+            <>
+              <span title={current.name} className="max-w-full truncate text-[13px] leading-5 text-foreground">{current.name}</span>
+              <span className="max-w-full truncate text-[15px] font-bold leading-5 text-foreground">{priceLabel}</span>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -527,34 +579,12 @@ function HeroStage({
   reduced: boolean
   onOpen: (item: HeroFeature) => void
 }) {
-  const { t } = useI18n()
-  const price = item.priceKind === "live"
-    ? t("nav.fromPrice", { price: formatPrice(item.price) })
-    : t("nav.refPrice", { price: formatPrice(item.price) })
-
   return (
-    <div className="group absolute inset-0">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-[8%] bottom-[6%] h-[30%]"
-        style={{
-          backgroundImage: "linear-gradient(to right, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px), linear-gradient(to top, color-mix(in srgb, var(--foreground) 7%, transparent) 1px, transparent 1px)",
-          backgroundSize: "40px 16px",
-          transform: "perspective(180px) rotateX(64deg)",
-          transformOrigin: "center bottom",
-          maskImage: "radial-gradient(ellipse at center bottom, #000 18%, transparent 74%)",
-          WebkitMaskImage: "radial-gradient(ellipse at center bottom, #000 18%, transparent 74%)",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-[12%] bottom-[12%] h-px"
-        style={{ background: "linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 8%, transparent), transparent)" }}
-      />
+    <div className="group absolute inset-0 overflow-visible">
       <div
         aria-hidden="true"
         data-hero-glow
-        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square h-[72%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+        className="pointer-events-none absolute inset-0 rounded-full"
         style={{
           background: `radial-gradient(circle, color-mix(in srgb, ${item.glow} 45%, transparent) 0%, transparent 68%)`,
           filter: "blur(18px)",
@@ -563,7 +593,7 @@ function HeroStage({
       <div
         aria-hidden="true"
         data-hero-ring
-        className="pointer-events-none absolute left-1/2 top-[46%] aspect-square h-[72%] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+        className="pointer-events-none absolute inset-0 rounded-full border"
         style={{
           borderColor: `color-mix(in srgb, ${item.glow} 15%, transparent)`,
         }}
@@ -573,32 +603,25 @@ function HeroStage({
         data-hero-skin={item.name}
         aria-label={item.name}
         onClick={() => onOpen(item)}
-        className="absolute inset-0 rounded-[24px] outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="absolute inset-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
-        <span className="absolute left-1/2 top-[40%] flex h-[58%] w-[82%] -translate-x-1/2 -translate-y-1/2 items-center justify-center">
+        <span className="absolute left-1/2 top-1/2 flex h-[70%] w-full -translate-x-1/2 -translate-y-1/2 items-center justify-center md:h-[78%] md:w-[112%]">
           <span className={cn("flex h-full w-full items-center justify-center", !reduced && "hero-float")} style={reduced ? { transform: "rotate(-8deg)" } : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={item.image}
               alt=""
-              width={420}
-              height={280}
               decoding="async"
               referrerPolicy="no-referrer"
-              className="max-h-full max-w-full object-contain"
+              className="pointer-events-none h-full w-full object-contain"
               style={{ filter: "drop-shadow(0 18px 24px color-mix(in srgb, var(--background) 72%, transparent))" }}
             />
           </span>
-        </span>
-        <span className="absolute inset-x-3 bottom-2 flex flex-col items-center text-center">
-          <span title={item.name} className="max-w-full truncate text-[13px] leading-4 text-foreground">{item.name}</span>
-          <span className="max-w-full truncate text-[15px] font-bold leading-5 text-foreground">{price}</span>
         </span>
       </button>
       {item.listingId && (
         <WishlistButton
           overlay
-          className="right-3 top-3 z-30"
           skin={{
             listingId: item.listingId,
             type: item.weapon,

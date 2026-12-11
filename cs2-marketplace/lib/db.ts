@@ -111,6 +111,8 @@ async function initSchema(): Promise<void> {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS tos_version TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS saved_iban TEXT;
     ALTER TABLE users ADD COLUMN IF NOT EXISTS listing_banned_until BIGINT;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS cart_listing_ids JSONB NOT NULL DEFAULT '[]';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS wishlist_listing_ids JSONB NOT NULL DEFAULT '[]';
 
     CREATE TABLE IF NOT EXISTS withdrawal_requests (
       id TEXT PRIMARY KEY,

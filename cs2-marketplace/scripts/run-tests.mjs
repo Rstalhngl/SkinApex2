@@ -774,3 +774,52 @@ test("wishlist add and remove are idempotent", async () => {
   assert.equal(again.added, true)
   assert.deepEqual(again.ids, ["listing-2"])
 })
+
+test("logged-in wishlist add, duplicate add, and remove persist per user", async () => {
+  const store = await import(pathToFileURL(join(root, "lib/user-store.ts")).href)
+  const session = await import(pathToFileURL(join(root, "lib/session.ts")).href)
+  const steamId = "76561198999900077"
+  const listingId = "listing-wish-api"
+  const base = process.env.SKINAPEX_TEST_BASE || "http://127.0.0.1:3456"
+  const token = session.signSession({ steamId, steamName: "Wish Test", steamAvatar: null })
+  const cookie = `skx_session=${token}`
+
+  const saved = await store.updateUserData(steamId, { wishlistListingIds: [listingId] })
+  assert.deepEqual(saved.wishlistListingIds, [listingId])
+  const duplicate = await store.updateUserData(steamId, { wishlistListingIds: [listingId, listingId] })
+  assert.deepEqual(duplicate.wishlistListingIds, [listingId])
+  assert.deepEqual((await store.getUserData(steamId)).wishlistListingIds, [listingId])
+  const removed = await store.updateUserData(steamId, { wishlistListingIds: [] })
+  assert.deepEqual(removed.wishlistListingIds, [])
+  assert.deepEqual((await store.getUserData(steamId)).wishlistListingIds, [])
+
+  let live = false
+  try {
+    const ping = await fetch(`${base}/api/auth/session`, { headers: { cookie } })
+    if (ping.ok) {
+      const body = await ping.json()
+      live = body.loggedIn === true
+    }
+  } catch {
+    live = false
+  }
+  if (!live) return
+
+  const patch = (ids) => fetch(`${base}/api/user-data`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ wishlistListingIds: ids }),
+  })
+  let res = await patch([listingId])
+  assert.equal(res.status, 200)
+  assert.deepEqual((await res.json()).data.wishlistListingIds, [listingId])
+  res = await patch([listingId, listingId])
+  assert.equal(res.status, 200)
+  assert.deepEqual((await res.json()).data.wishlistListingIds, [listingId])
+  res = await patch([])
+  assert.equal(res.status, 200)
+  assert.deepEqual((await res.json()).data.wishlistListingIds, [])
+  const again = await fetch(`${base}/api/user-data`, { headers: { cookie } })
+  assert.equal(again.status, 200)
+  assert.deepEqual((await again.json()).data.wishlistListingIds, [])
+})
