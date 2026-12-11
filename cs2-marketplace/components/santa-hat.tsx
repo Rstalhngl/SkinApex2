@@ -14,20 +14,24 @@ export function SeasonalHat() {
   }, [])
   if (!show) return null
   return (
-    <svg
+    <span
       aria-hidden="true"
       data-seasonal-hat
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 76 56"
       className="pointer-events-none absolute"
       style={{
-        width: "1.8em",
-        height: "calc(1.8em * 56 / 76)",
-        left: "calc(50% - 1.8em * 30 / 76)",
-        top: "calc(0.24em - 1.8em * 48 / 76)",
-        transform: "rotate(9deg)",
-        transformOrigin: "39.47% 74.11%",
+        left: "50%",
+        bottom: "1.05em",
+        width: "calc(1.4em * 60 / 76)",
+        height: "calc(1.4em * 56 / 76)",
+        transform: "translateX(-50%) rotate(9deg)",
+        transformOrigin: "50% 74.11%",
       }}
+    >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 76 56"
+      className="pointer-events-none absolute left-0 top-0 block"
+      style={{ width: "1.4em", height: "calc(1.4em * 56 / 76)" }}
     >
       <defs>
         <linearGradient id={redId} x1="0" y1="0" x2="1" y2="1">
@@ -47,5 +51,6 @@ export function SeasonalHat() {
       <circle cx="67" cy="46" r="7" fill={`url(#${furId})`} />
       <circle cx="64.5" cy="43.5" r="2.2" fill="#FFFFFF" opacity="0.85" />
     </svg>
+    </span>
   )
 }
