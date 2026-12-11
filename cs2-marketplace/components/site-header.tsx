@@ -1,10 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useTheme } from "next-themes"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { Banknote, Bell, ChevronDown, ExternalLink, Gavel, Globe, Heart, LogOut, Moon, MoreHorizontal, Plus, Search, Settings, ShoppingBag, Sun, Tag, User, Wallet, X } from "lucide-react"
+import { Banknote, Bell, ChevronDown, ExternalLink, Gavel, Globe, Heart, LogOut, MoreHorizontal, Plus, Search, Settings, ShoppingBag, Tag, User, Wallet, X } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,7 +33,18 @@ import { CURRENCIES } from "@/lib/currencies"
 import { apiFetch } from "@/lib/api-client"
 import { startSteamLogin } from "@/lib/steam-login"
 import { headerPanelClass, headerRowActiveClass, headerRowClass } from "@/components/header-panel"
+import { HeaderSearchField } from "@/components/header-search"
+import { SeasonalHat } from "@/components/santa-hat"
 import { cn } from "@/lib/utils"
+
+function navTabClass(active: boolean) {
+  return cn(
+    "inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold outline-none sm:px-2",
+    active
+      ? "text-brand hover:text-brand focus-visible:text-brand"
+      : "text-[#9AA1B5] hover:text-[#EEF0F7] focus-visible:text-[#EEF0F7]",
+  )
+}
 
 export function SiteHeader({
   onResetFilters,
@@ -54,11 +64,9 @@ export function SiteHeader({
   const router = useRouter()
   const marketOn = pathname === "/market"
   const sellOn = pathname === "/sell"
-  const { resolvedTheme, setTheme } = useTheme()
   const [depositOpen, setDepositOpen] = useState(false)
   const [tradeUrlOpen, setTradeUrlOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
-  const [mounted, setMounted] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [headerQuery, setHeaderQuery] = useState(search ?? "")
   const [searchOpen, setSearchOpen] = useState(false)
@@ -70,7 +78,6 @@ export function SiteHeader({
   }, [search])
   const currentLang = LANGS.find((l) => l.code === lang) ?? LANGS[0]
 
-  useEffect(() => setMounted(true), [])
 
   useEffect(() => {
     if (!searchOpen) return
@@ -91,7 +98,6 @@ export function SiteHeader({
       .then((data: { isAdmin?: boolean }) => setIsAdmin(Boolean(data.isAdmin)))
       .catch(() => setIsAdmin(false))
   }, [isLoggedIn])
-  const isDark = !mounted || resolvedTheme === "dark"
 
   const displayName = steamProfile
     ? usableSteamName(steamProfile.steamName, steamProfile.steamId) ?? t("profile.unnamed")
@@ -158,7 +164,7 @@ export function SiteHeader({
   return (
     <>
       <header className="overflow-x-clip border-b border-[#232839] bg-[#0B0D14]">
-        <div className="mx-auto flex h-16 w-full min-w-0 max-w-[1296px] items-center gap-1 px-2 sm:gap-2 sm:px-4 md:gap-3 md:px-6">
+        <div className="mx-auto flex h-16 w-full min-w-0 max-w-[1520px] items-center gap-1 px-2 sm:gap-2 sm:px-4 md:gap-3 md:px-6">
         <button onClick={onResetFilters} className="group flex min-h-11 shrink-0 items-center gap-2" aria-label={t("header.home")}>
           <span className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-[12px] bg-[#12151F] ring-1 ring-inset ring-[#232839]">
             <svg viewBox="0 0 24 24" className="relative h-7 w-7" fill="none" aria-hidden="true">
@@ -176,26 +182,12 @@ export function SiteHeader({
               <path d="M12 12.5 16.5 19H7.5L12 12.5Z" fill="#0b1220" fillOpacity="0.4" />
             </svg>
           </span>
-          <span className="hidden font-display text-xl font-bold tracking-tight text-[#EEF0F7] sm:inline">SkinApex</span>
+          <span aria-label="SkinApex" className="relative hidden font-display text-xl font-bold tracking-tight text-[#EEF0F7] sm:inline"><span className="relative inline-block">S<SeasonalHat /></span>kinApex</span>
         </button>
-        <Link
-          href="/market"
-          aria-current={marketOn ? "page" : undefined}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold sm:px-2",
-            marketOn ? "text-brand" : "text-[#EEF0F7]",
-          )}
-        >
+        <Link href="/market" aria-current={marketOn ? "page" : undefined} className={navTabClass(marketOn)}>
           {t("header.market")}
         </Link>
-        <Link
-          href="/sell"
-          aria-current={sellOn ? "page" : undefined}
-          className={cn(
-            "inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold sm:px-2",
-            sellOn ? "text-brand" : "text-[#9AA1B5] hover:text-[#EEF0F7]",
-          )}
-        >
+        <Link href="/sell" aria-current={sellOn ? "page" : undefined} className={navTabClass(sellOn)}>
           {t("header.sell")}
         </Link>
           <button
@@ -206,25 +198,15 @@ export function SiteHeader({
           >
             <Search className="h-4 w-4" />
           </button>
-          <label className="relative mx-auto hidden h-11 min-w-0 flex-1 items-center md:flex">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#9AA1B5]" />
-            <input
-              value={search ?? headerQuery}
-              onChange={(event) => {
-                const value = event.target.value
-                setHeaderQuery(value)
-                onSearch?.(value)
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return
-                const value = event.currentTarget.value.trim()
-                router.push(value ? `/market?q=${encodeURIComponent(value)}` : "/market")
-              }}
-              placeholder={t("search.placeholder")}
-              aria-label={t("search.placeholder")}
-              className="h-11 w-full rounded-[14px] border border-[#232839] bg-[#12151F] pl-10 pr-3 text-sm text-[#EEF0F7] outline-none placeholder:text-[#9AA1B5]"
-            />
-          </label>
+          <HeaderSearchField
+            className="mx-auto hidden h-11 min-w-0 flex-1 md:flex"
+            value={search ?? headerQuery}
+            onValue={(value) => {
+              setHeaderQuery(value)
+              onSearch?.(value)
+            }}
+            onSubmit={submitSearch}
+          />
 
         <div className="ml-auto flex items-center gap-2">
           {!isLoggedIn && (
@@ -414,17 +396,6 @@ export function SiteHeader({
                 <Banknote className="h-4 w-4" />
                 {t("header.withdraw")}
               </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-[#232839]" />
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.preventDefault()
-                  setTheme(isDark ? "light" : "dark")
-                }}
-                    className={headerRowClass}
-              >
-                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                {isDark ? t("header.theme.light") : t("header.theme.dark")}
-              </DropdownMenuItem>
               {isLoggedIn && (
                 <>
                   <DropdownMenuSeparator className="bg-[#232839]" />
@@ -448,24 +419,19 @@ export function SiteHeader({
       {searchOpen && (
         <div className="fixed inset-0 z-[80] bg-[#0B0D14]/95 p-4 md:hidden">
           <form
-            className="mx-auto flex w-full max-w-lg items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const data = new FormData(event.currentTarget)
-              submitSearch(String(data.get("q") ?? ""))
-            }}
+            className="mx-auto flex w-full max-w-lg items-start gap-2"
+            onSubmit={(event) => event.preventDefault()}
           >
-            <label className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9AA1B5]" />
-              <input
-                name="q"
-                autoFocus
-                defaultValue={search ?? headerQuery}
-                placeholder={t("search.placeholder")}
-                aria-label={t("search.placeholder")}
-                className="h-11 w-full rounded-[14px] border border-[#232839] bg-[#12151F] pl-10 pr-3 text-sm text-[#EEF0F7] outline-none placeholder:text-[#9AA1B5] focus-visible:ring-2 focus-visible:ring-brand"
-              />
-            </label>
+            <HeaderSearchField
+              className="min-w-0 flex-1"
+              autoFocus
+              value={search ?? headerQuery}
+              onValue={(value) => {
+                setHeaderQuery(value)
+                onSearch?.(value)
+              }}
+              onSubmit={submitSearch}
+            />
             <button
               type="button"
               aria-label={t("header.closeSearch")}

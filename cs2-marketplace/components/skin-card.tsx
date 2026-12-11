@@ -1,7 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { ExternalLink, Handshake, Heart, Tag } from "lucide-react"
+import { ExternalLink, Handshake, Tag } from "lucide-react"
+import { WishlistButton } from "@/components/wishlist-button"
 import { Button } from "@/components/ui/button"
 import { useMarket } from "@/components/market-provider"
 import { type Skin, formatPrice, isOwnListing, steamMarketUrl } from "@/lib/skins"
@@ -22,11 +23,10 @@ export function SkinCard({
   onSell?: (skin: Skin) => void
   onOffer?: (skin: Skin) => void
 }) {
-  const { addToCart, toggleWishlist, isWished, isInCart, listedSkins, steamProfile } = useMarket()
+  const { addToCart, isInCart, listedSkins, steamProfile } = useMarket()
   const { t } = useI18n()
   useCurrency()
   const marketTry = skin.marketHashName ? getMarketReferencePriceTry(skin.marketHashName) : null
-  const wished = isWished(skin.listingId)
   const inCart = isInCart(skin.listingId)
   const isOwned = skin.owner === "me"
   const isListed = listedSkins.includes(skin.id)
@@ -44,10 +44,12 @@ export function SkinCard({
         onInspect(skin)
       }}
     >
+      <span className="pointer-events-none absolute left-2 top-2 z-20 flex h-8 items-center text-[11px] font-semibold text-muted-foreground">{skin.exterior}</span>
+      {skin.listingId && <WishlistButton skin={skin} overlay className="right-2 top-2" />}
       {skin.discount !== 0 && (
         <span
           className={cn(
-            "absolute left-2 top-2 z-10 rounded px-1.5 py-0.5 text-[10px] font-bold",
+            "absolute left-2 top-11 z-10 rounded px-1.5 py-0.5 text-[10px] font-bold",
             skin.discount < 0
               ? "bg-destructive/15 text-destructive"
               : "bg-success/15 text-success",
@@ -57,35 +59,30 @@ export function SkinCard({
         </span>
       )}
 
-      <div className={cn(
-        "flex items-center justify-between text-[11px] text-muted-foreground",
-        skin.discount !== 0 && "mt-5",
-      )}>
-        <span className="font-semibold">{skin.exterior}</span>
-        <div className="flex items-center gap-1.5">
-          {isOwned && (
-            <span className={cn(
-              "rounded px-1.5 py-0.5 font-bold text-[10px]",
-              isListed
-                ? "bg-success/15 text-success"
-                : "bg-primary/15 text-primary",
-            )}>
-              {isListed ? t("sell.listedBadge") : t("sell.ownedBadge")}
-            </span>
-          )}
+      {isOwned && (
+        <div className={cn("flex justify-end text-[11px]", skin.discount !== 0 && "mt-5")}>
+          <span className={cn(
+            "rounded px-1.5 py-0.5 font-bold text-[10px]",
+            isListed
+              ? "bg-success/15 text-success"
+              : "bg-primary/15 text-primary",
+          )}>
+            {isListed ? t("sell.listedBadge") : t("sell.ownedBadge")}
+          </span>
         </div>
-      </div>
+      )}
 
-      {/* Weapon image with wear overlay */}
-      <div className="relative my-2.5 flex h-[120px] items-center justify-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={skin.img || "/placeholder.svg"}
-          alt={`${skin.type} | ${skin.title}`}
-          className="max-h-full max-w-[85%] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
-          referrerPolicy="no-referrer"
-          loading="lazy"
-        />
+      <div className={cn("relative my-2.5 h-[148px]", skin.discount !== 0 && !isOwned && "mt-5")}>
+        <div className="flex h-full items-center justify-center px-3 pb-2 pt-12">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={skin.img || "/placeholder.svg"}
+            alt={`${skin.type} | ${skin.title}`}
+            className="pointer-events-none max-h-full max-w-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+            referrerPolicy="no-referrer"
+            loading="lazy"
+          />
+        </div>
       </div>
 
       {/* Float bar */}
@@ -180,24 +177,12 @@ export function SkinCard({
             {isListed ? t("sell.delist") : t("sell.list")}
           </Button>
         ) : (
-          <div className="flex gap-1.5">
-            <Button
-              onClick={() => addToCart(skin)}
-              className="h-8 flex-1 bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              {inCart ? t("card.inCart") : t("card.addToCart")}
-            </Button>
-            <button
-              onClick={() => toggleWishlist(skin)}
-              aria-label={t("card.toggleWishlist")}
-              className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-md border bg-input transition-colors",
-                wished ? "border-favorite" : "border-border hover:border-favorite",
-              )}
-            >
-              <Heart className={cn("h-4 w-4", wished ? "fill-favorite text-favorite" : "text-muted-foreground")} />
-            </button>
-          </div>
+          <Button
+            onClick={() => addToCart(skin)}
+            className="h-8 w-full bg-primary text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+          >
+            {inCart ? t("card.inCart") : t("card.addToCart")}
+          </Button>
         )}
         {!isOwned && !isMyListing && onOffer && (
           <button

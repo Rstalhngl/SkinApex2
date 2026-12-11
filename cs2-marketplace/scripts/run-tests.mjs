@@ -155,7 +155,14 @@ test("weapon skins sort from most expensive to cheapest", async () => {
   const fx = await import(pathToFileURL(join(root, "lib/display-fx.ts")).href)
   assert.equal(fx.formatCompactPrice(21042.39, "TRY"), "₺21.042")
   fx.setDisplayFx("USD", { TRY: 1, USD: 1 / 46 })
-  assert.equal(fx.formatCompactPrice(21042.39, "USD"), "$457")
+  assert.equal(fx.formatCompactPrice(21042.39, "USD"), "$457.44")
+  const skins = await import(pathToFileURL(join(root, "lib/skins.ts")).href)
+  assert.equal(skins.formatUSD(3.3), "$3.30")
+  assert.equal(skins.formatUSD(1288.6), "$1,288.60")
+  fx.setDisplayFx("USD", { TRY: 1, USD: 1 })
+  assert.equal(fx.formatTryAmount(3.3, "USD"), "$3.30")
+  assert.equal(fx.formatTryAmount(1288.6, "USD"), "$1,288.60")
+  fx.setDisplayFx("TRY", { TRY: 1 })
 })
 
 test("charm prices use the souvenir market name and kuruş commission", async () => {
@@ -701,4 +708,145 @@ test("nowpayments signature, credit once, and deposit limits", async () => {
     store.setDepositCreditForTests(null)
     fx.clearLiveFxForTests()
   }
+})
+
+test("search normalizer matches shorthand, prefixes, and StatTrak names", async () => {
+  const search = await import(pathToFileURL(join(root, "lib/search.ts")).href)
+  const ice = "StatTrak™ AK-47 | Ice Coaled"
+  const plain = "AK-47 | Ice Coaled"
+  const knife = "★ Butterfly Knife | Fade"
+  const awp = "AWP | Dragon Lore"
+  const m4s = "M4A1-S | Printstream"
+  const m4a4 = "M4A4 | Howl"
+  const usp = "USP-S | Kill Confirmed"
+  const deagle = "Desert Eagle | Blaze"
+  const kara = "★ Karambit | Doppler"
+  const gloves = "Sport Gloves | Hedge Maze"
+  const wraps = "Hand Wraps | Cobalt Skulls"
+  const akoben = "Galil AR | Akoben"
+
+  for (const query of ["ak47", "ak 47", "AK-47", "ak-47"]) {
+    assert.equal(search.matchesSearch(query, plain), true, query)
+    assert.equal(search.matchesSearch(query, ice), true, query)
+  }
+  assert.equal(search.matchesSearch("ice coaled ak", plain), true)
+  assert.equal(search.matchesSearch("coaled ice", ice), true)
+  assert.equal(search.matchesSearch("ak", akoben), false)
+  assert.equal(search.matchesSearch("butterfly fade", knife), true)
+  assert.equal(search.matchesSearch("bfk fade", knife), true)
+  assert.equal(search.matchesSearch("awp dragon", awp), true)
+  assert.equal(search.matchesSearch("m4a1s", m4s), true)
+  assert.equal(search.matchesSearch("m4a1s", m4a4), false)
+  assert.equal(search.matchesSearch("m4", m4s), true)
+  assert.equal(search.matchesSearch("m4", m4a4), true)
+  assert.equal(search.matchesSearch("m4a1", m4s), true)
+  assert.equal(search.matchesSearch("m4a1", m4a4), true)
+  assert.equal(search.matchesSearch("usp", usp), true)
+  assert.equal(search.matchesSearch("deagle", deagle), true)
+  assert.equal(search.matchesSearch("kara", kara), true)
+  assert.equal(search.matchesSearch("karambit", kara), true)
+  assert.equal(search.matchesSearch("gloves", gloves), true)
+  assert.equal(search.matchesSearch("gloves", wraps), true)
+  assert.equal(search.matchesSearch("st", ice), true)
+  assert.equal(search.matchesSearch("st", plain), false)
+  assert.equal(search.matchesSearch("stattrak ice", ice), true)
+  assert.equal(search.matchesSearch("souvenir dragon", "Souvenir AWP | Dragon Lore"), true)
+  assert.ok(search.scoreSearch("AK-47", "AK-47") > search.scoreSearch("AK-47", plain))
+  assert.ok(search.scoreSearch("AK-47", plain) > 0)
+
+  const suggestions = search.collectSearchSuggestions([
+    { id: "a", name: "AK-47 | Ice Coaled (Field-Tested)", type: "AK-47", price: 120, img: "/a.png" },
+    { id: "b", name: "AK-47 | Ice Coaled (Factory New)", type: "AK-47", price: 80, img: "/b.png" },
+    { id: "c", name: "AWP | Dragon Lore (Minimal Wear)", type: "AWP", price: 900, img: "/c.png" },
+  ], "ak47")
+  assert.equal(suggestions.length, 1)
+  assert.equal(suggestions[0].price, 80)
+  assert.equal(suggestions[0].name, "AK-47 | Ice Coaled")
+})
+
+test("wishlist add and remove are idempotent", async () => {
+  const wishlist = await import(pathToFileURL(join(root, "lib/wishlist.ts")).href)
+  const added = wishlist.addWishlistId([], "listing-1")
+  assert.deepEqual(added, ["listing-1"])
+  assert.equal(wishlist.addWishlistId(added, "listing-1"), added)
+  const both = wishlist.addWishlistId(added, "listing-2")
+  assert.deepEqual(both, ["listing-1", "listing-2"])
+  const removed = wishlist.removeWishlistId(both, "listing-1")
+  assert.deepEqual(removed, ["listing-2"])
+  assert.equal(wishlist.removeWishlistId(removed, "listing-1"), removed)
+  const toggled = wishlist.toggleWishlistId(removed, "listing-2")
+  assert.equal(toggled.added, false)
+  assert.deepEqual(toggled.ids, [])
+  const again = wishlist.toggleWishlistId(toggled.ids, "listing-2")
+  assert.equal(again.added, true)
+  assert.deepEqual(again.ids, ["listing-2"])
+})
+
+test("logged-in wishlist add, duplicate add, and remove persist per user", async () => {
+  const store = await import(pathToFileURL(join(root, "lib/user-store.ts")).href)
+  const session = await import(pathToFileURL(join(root, "lib/session.ts")).href)
+  const steamId = "76561198999900077"
+  const listingId = "listing-wish-api"
+  const base = process.env.SKINAPEX_TEST_BASE || "http://127.0.0.1:3456"
+  const token = session.signSession({ steamId, steamName: "Wish Test", steamAvatar: null })
+  const cookie = `skx_session=${token}`
+
+  const saved = await store.updateUserData(steamId, { wishlistListingIds: [listingId] })
+  assert.deepEqual(saved.wishlistListingIds, [listingId])
+  const duplicate = await store.updateUserData(steamId, { wishlistListingIds: [listingId, listingId] })
+  assert.deepEqual(duplicate.wishlistListingIds, [listingId])
+  assert.deepEqual((await store.getUserData(steamId)).wishlistListingIds, [listingId])
+  const removed = await store.updateUserData(steamId, { wishlistListingIds: [] })
+  assert.deepEqual(removed.wishlistListingIds, [])
+  assert.deepEqual((await store.getUserData(steamId)).wishlistListingIds, [])
+
+  let live = false
+  try {
+    const ping = await fetch(`${base}/api/auth/session`, { headers: { cookie } })
+    if (ping.ok) {
+      const body = await ping.json()
+      live = body.loggedIn === true
+    }
+  } catch {
+    live = false
+  }
+  if (!live) return
+
+  const patch = (ids) => fetch(`${base}/api/user-data`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ wishlistListingIds: ids }),
+  })
+  let res = await patch([listingId])
+  assert.equal(res.status, 200)
+  assert.deepEqual((await res.json()).data.wishlistListingIds, [listingId])
+  res = await patch([listingId, listingId])
+  assert.equal(res.status, 200)
+  assert.deepEqual((await res.json()).data.wishlistListingIds, [listingId])
+  res = await patch([])
+  assert.equal(res.status, 200)
+  assert.deepEqual((await res.json()).data.wishlistListingIds, [])
+  const again = await fetch(`${base}/api/user-data`, { headers: { cookie } })
+  assert.equal(again.status, 200)
+  assert.deepEqual((await again.json()).data.wishlistListingIds, [])
+})
+
+test("santa hat shows from December 1 through January 6", async () => {
+  const hat = await import(pathToFileURL(join(root, "lib/seasonal-hat.ts")).href)
+  const on = (y, m, d) => hat.isSantaHatSeason(new Date(y, m, d))
+  assert.equal(on(2026, 10, 30), false)
+  assert.equal(on(2026, 11, 1), true)
+  assert.equal(on(2026, 11, 11), true)
+  assert.equal(on(2026, 11, 31), true)
+  assert.equal(on(2027, 0, 1), true)
+  assert.equal(on(2027, 0, 6), true)
+  assert.equal(on(2027, 0, 7), false)
+  assert.equal(hat.seasonalHatMode("auto"), "auto")
+  assert.equal(hat.seasonalHatMode("on"), "on")
+  assert.equal(hat.seasonalHatMode("off"), "off")
+  assert.equal(hat.seasonalHatMode("nope"), "auto")
+  assert.equal(hat.showSeasonalHat(new Date(2026, 6, 1), "on"), true)
+  assert.equal(hat.showSeasonalHat(new Date(2026, 11, 11), "off"), false)
+  assert.equal(hat.showSeasonalHat(new Date(2026, 11, 11), "auto"), true)
+  assert.equal(hat.showSeasonalHat(new Date(2026, 6, 1), "auto"), false)
 })

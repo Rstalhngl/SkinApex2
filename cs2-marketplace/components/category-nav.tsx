@@ -42,6 +42,7 @@ function shortWeaponName(name: string): string {
 }
 
 const SILHOUETTE = "object-contain opacity-30 [filter:brightness(0)_invert(1)]"
+const ROW_TILE_H = "h-[196px]"
 
 const WEAR_SUFFIX = /\s*\((factory new|minimal wear|field-tested|well-worn|battle-scarred)\)\s*$/i
 
@@ -173,7 +174,7 @@ export function CategoryNav({
         data-category-nav
         className="relative overflow-hidden border-b border-[#232839] bg-[#0B0D14]"
       >
-        <div className="relative mx-auto w-full max-w-[1296px]">
+        <div className="relative mx-auto w-full max-w-[1520px]">
         {edges.left && (
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 bg-gradient-to-r from-[#0B0D14] to-transparent" />
         )}
@@ -457,7 +458,7 @@ function WeaponPanel({
       <div className="relative">
         <div
           ref={scrollerRef}
-          className="flex gap-4 overflow-x-auto py-4 pl-4 pr-24 [scrollbar-width:none] md:pl-[4%] md:pr-28 [&::-webkit-scrollbar]:hidden"
+          className="flex items-stretch gap-4 overflow-x-auto py-4 pl-4 pr-24 [scrollbar-width:none] md:pl-[4%] md:pr-28 [&::-webkit-scrollbar]:hidden"
         >
           <button
             type="button"
@@ -466,7 +467,7 @@ function WeaponPanel({
               if (specialType || !selectedWeapon) onAll()
               else onWeapon(selectedWeapon)
             }}
-            className="relative h-[214px] w-[156px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left"
+            className={cn("relative w-[156px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141820] text-left", ROW_TILE_H)}
           >
             <span className="absolute left-3 top-3 z-10">
               <span className="block text-sm font-semibold text-white">{viewTitle}</span>
@@ -496,7 +497,7 @@ function WeaponPanel({
                   }
                   onSkin(specialType ?? weapon, name)
                 }}
-                className="group relative h-[196px] w-[176px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left"
+                className={cn("group relative w-[176px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#12161e] text-left", ROW_TILE_H)}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

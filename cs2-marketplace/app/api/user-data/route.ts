@@ -5,6 +5,7 @@ import { normalizeIban } from "@/lib/iban"
 import { isProfileComplete, isValidEmail } from "@/lib/profile-gate"
 import { sendWelcomeEmail } from "@/lib/email-service"
 import { getUserData, updateUserData } from "@/lib/user-store"
+import { normalizeWishlistIds } from "@/lib/wishlist"
 import { isValidTradeUrl, tradeUrlMatchesSteamId } from "@/lib/trade-url"
 
 export async function GET() {
@@ -63,7 +64,7 @@ export async function PATCH(req: Request) {
       patch.cartListingIds = cartListingIds.filter((id) => typeof id === "string")
     }
     if (Array.isArray(wishlistListingIds)) {
-      patch.wishlistListingIds = wishlistListingIds.filter((id) => typeof id === "string")
+      patch.wishlistListingIds = normalizeWishlistIds(wishlistListingIds)
     }
     if (firstName !== undefined) patch.firstName = firstName.trim()
     if (lastName !== undefined) patch.lastName = lastName.trim()

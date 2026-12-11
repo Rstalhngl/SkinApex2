@@ -11,7 +11,7 @@ import { I18nProvider } from "@/lib/i18n"
 
 export function RootProviders({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" forcedTheme="dark" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
       <I18nProvider>
         <CurrencyProvider>
         {children}
